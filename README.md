@@ -133,6 +133,21 @@ curl "https://mcp.serpapi.com/your_key/mcp" -d '...'
 
 No key is needed to connect, list tools or read resources. `search` and the App tools need one and return an error without it.
 
+### OAuth and existing API keys
+
+Set `MCP_OAUTH_CLIENT_ID` and `MCP_OAUTH_CLIENT_SECRET` to enable OAuth bearer
+tokens. The server introspects them at `MCP_OAUTH_INTROSPECTION_URL`, which
+defaults to `${MCP_OAUTH_AUTHORIZATION_SERVER}/oauth/introspect`
+(`MCP_OAUTH_AUTHORIZATION_SERVER` defaults to `https://serpapi.com`).
+
+Existing bearer API keys continue to work: if introspection does not resolve a
+bearer value, the server verifies it using the [SerpApi Account API](https://serpapi.com/account-api)
+before accepting it as a raw key. This adds an Account API request for each
+raw-key bearer request while OAuth is enabled, but consumes no search credits.
+Unverified values are rejected with `401`; failed OAuth tokens are never blindly
+forwarded to search as API keys. Path-based keys and deployments without OAuth
+credentials retain their existing behavior.
+
 ## Search tool
 
 The MCP server has one main search tool that supports all SerpApi engines and result types. You can find all available parameters on the [SerpApi API reference](https://serpapi.com/search-api).
