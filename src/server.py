@@ -191,13 +191,40 @@ async def resolve_bearer_api_key(bearer_value: str) -> str | None:
     return api_key
 
 
+async def calls_a_tool(request: Request) -> bool:
+    if request.method != "POST":
+        return False
+    try:
+        payload = json.loads(await request.body())
+    except ValueError:
+        return False
+    messages = payload if isinstance(payload, list) else [payload]
+    return any(
+        isinstance(m, dict) and m.get("method") == "tools/call" for m in messages
+    )
+
+
+def oauth_challenge(request: Request) -> JSONResponse:
+    return JSONResponse(
+        {
+            "error": "Missing API key. Use path format /{API_KEY}/mcp or Authorization: Bearer {API_KEY} header"
+        },
+        status_code=401,
+        headers={
+            "WWW-Authenticate": f'Bearer resource_metadata="{resource_metadata_url(request)}"'
+        },
+    )
+
+
 class ApiKeyMiddleware(BaseHTTPMiddleware):
     """Attach the caller's SerpApi key to the request.
 
     The key comes from ``Authorization: Bearer {API_KEY}`` or the
     ``/{API_KEY}/mcp`` path form, which is rewritten to ``/mcp``. A request
     without a key passes through: the handshake needs none, and tools check
-    for it themselves.
+    for it themselves. With OAuth enabled, a Bearer value that resolves to no
+    key, and a tool call without one, get the 401 challenge that starts the
+    client's OAuth flow.
     """
 
     async def dispatch(self, request: Request, call_next):
@@ -207,11 +234,13 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         api_key = None
+        bearer_rejected = False
         scheme, _, token = request.headers.get("Authorization", "").partition(" ")
         if scheme.lower() == "bearer":  # auth schemes are case-insensitive (RFC 7235)
             bearer_value = token.strip()
-            if bearer_value and OAUTH_INTROSPECTION_ENABLED:
-                api_key = await resolve_bearer_api_key(bearer_value)
+            if OAUTH_INTROSPECTION_ENABLED:
+                api_key = bearer_value and await resolve_bearer_api_key(bearer_value)
+                bearer_rejected = not api_key
             else:
                 api_key = bearer_value
 
@@ -224,6 +253,10 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
             new_path = "/" + "/".join(path_parts[1:])
             request.scope["path"] = new_path
             request.scope["raw_path"] = new_path.encode("utf-8")
+
+        if OAUTH_INTROSPECTION_ENABLED and not api_key:
+            if bearer_rejected or await calls_a_tool(request):
+                return oauth_challenge(request)
 
         request.state.api_key = api_key or None
         return await call_next(request)

@@ -131,7 +131,7 @@ curl "https://mcp.serpapi.com/mcp" -H "Authorization: Bearer your_key" -d '...'
 curl "https://mcp.serpapi.com/your_key/mcp" -d '...'
 ```
 
-No key is needed to connect, list tools or read resources. `search` and the App tools need one and return an error without it.
+No key is needed to connect, list tools or read resources. `search` and the App tools need one and return an error without it, or, with OAuth enabled, a `401` challenge that starts the client's OAuth flow.
 
 ### OAuth and existing API keys
 

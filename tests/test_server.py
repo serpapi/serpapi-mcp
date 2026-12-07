@@ -407,6 +407,36 @@ def test_anonymous_tools_call_returns_missing_key_error(http, monkeypatch):
     )
 
 
+def test_with_oauth_the_handshake_stays_anonymous(http, monkeypatch):
+    monkeypatch.setattr(server, "OAUTH_INTROSPECTION_ENABLED", True)
+    init = http.post("/mcp", json=INITIALIZE, headers=MCP_HEADERS)
+    assert init.status_code == 200
+    assert init.json()["result"]["serverInfo"]["name"] == "SerpApi MCP Server"
+
+    tools = http.post("/mcp", json=rpc("tools/list"), headers=MCP_HEADERS)
+    assert {t["name"] for t in tools.json()["result"]["tools"]} >= {"search"}
+
+
+@pytest.mark.parametrize("batched", [False, True])
+def test_with_oauth_a_keyless_tool_call_gets_the_challenge(http, monkeypatch, batched):
+    monkeypatch.setattr(server, "OAUTH_INTROSPECTION_ENABLED", True)
+    use_search(monkeypatch, raiser(AssertionError("must not search")))
+    call = rpc("tools/call", {"name": "search", "arguments": {"params": {"q": "x"}}})
+
+    response = http.post("/mcp", json=[call] if batched else call, headers=MCP_HEADERS)
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"].startswith('Bearer resource_metadata="')
+
+
+def test_with_oauth_a_path_key_needs_no_challenge(http, monkeypatch):
+    monkeypatch.setattr(server, "OAUTH_INTROSPECTION_ENABLED", True)
+    use_search(monkeypatch, lambda params: serp_results({"organic_results": []}))
+    call = rpc("tools/call", {"name": "search", "arguments": {"params": {"q": "x"}}})
+
+    assert http.post("/KEY/mcp", json=call, headers=MCP_HEADERS).status_code == 200
+
+
 @pytest.mark.parametrize(
     "path, headers",
     [("/KEY/mcp", {}), ("/mcp", {"Authorization": "Bearer KEY"})],
@@ -872,8 +902,11 @@ async def test_middleware_skips_oauth_protected_resource():
 
 async def test_middleware_401_challenges_with_resource_metadata_url(monkeypatch):
     monkeypatch.setattr(server, "PUBLIC_ORIGIN", "")
+    monkeypatch.setattr(server, "OAUTH_INTROSPECTION_ENABLED", True)
+    monkeypatch.setattr(server, "resolve_bearer_api_key", lambda value: fut(None))
     mw = server.ApiKeyMiddleware(app=lambda *a, **k: None)
-    response = await mw.dispatch(real_request(path="/mcp"), passthrough)
+    request = real_request(path="/mcp", headers={"Authorization": "Bearer expired"})
+    response = await mw.dispatch(request, passthrough)
     assert response.status_code == 401
     challenge = response.headers["WWW-Authenticate"]
     assert challenge.startswith("Bearer ")
@@ -909,6 +942,7 @@ async def test_oauth_protected_resource_handler_returns_metadata(monkeypatch):
 
 async def test_discovery_uses_public_origin_behind_tls_proxy(monkeypatch):
     monkeypatch.setattr(server, "PUBLIC_ORIGIN", "https://mcp.example.com")
+    monkeypatch.setattr(server, "OAUTH_INTROSPECTION_ENABLED", True)
     transport = httpx.ASGITransport(
         app=server.starlette_app, client=("10.0.1.23", 12345)
     )
@@ -918,7 +952,9 @@ async def test_discovery_uses_public_origin_behind_tls_proxy(monkeypatch):
         headers={"X-Forwarded-Proto": "https"},
     ) as client:
         metadata = await client.get(server.OAUTH_PROTECTED_RESOURCE_PATH)
-        challenge = await client.post("/mcp")
+        challenge = await client.post(
+            "/mcp", json=rpc("tools/call"), headers=MCP_HEADERS
+        )
 
     assert metadata.status_code == 200
     assert metadata.json()["resource"] == "https://mcp.example.com/mcp"
