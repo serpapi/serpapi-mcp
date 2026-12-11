@@ -76,6 +76,10 @@ cd serpapi-mcp
 uv sync && uv run src/server.py
 ```
 
+The first startup needs network access to build the engine catalog. Later startups
+reuse a complete catalog; if it is missing or incomplete, the server needs network
+access again to repair it. See [Engine catalog](CONTRIBUTING.md#engine-catalog).
+
 Configure Claude Desktop:
 ```json
 {
