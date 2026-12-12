@@ -217,8 +217,6 @@ Both accept the same `params` as `search`. Hosts that don't support MCP Apps sim
 - **HTTP 429**: If you hit the hourly throughput limit, slow down requests. If the account has run out of searches, check your remaining searches on the [dashboard](https://serpapi.com/dashboard).
 - **"No results"**: Try different query or engine
 
-For HTTP failures, the tools show the status code and SerpApi's `error` message when available. See [SerpApi's status and error codes](https://serpapi.com/api-status-and-error-codes) for the documented fallback meanings.
-
 ## Privacy policy
 
 - **Sent**: only the parameters the MCP host passes to a tool call. The server never sees the rest of the conversation, or files, memory or history on the host.
