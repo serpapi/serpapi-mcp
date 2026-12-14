@@ -4,7 +4,7 @@ import json
 from contextlib import asynccontextmanager
 from itertools import count
 
-import httpx
+import httpx2
 import pytest
 from mcp.types import (
     ListResourcesResult,
@@ -36,8 +36,8 @@ async def resource_connection(auth, protocol_version):
         headers["Authorization"] = "Bearer RESOURCE_TEST_KEY"
     identifiers = count(1)
     async with starlette_app.router.lifespan_context(starlette_app):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=starlette_app),
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=starlette_app),
             base_url="http://test",
             headers=headers,
         ) as client:
