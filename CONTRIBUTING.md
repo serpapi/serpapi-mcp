@@ -33,6 +33,12 @@ Engine parameter metadata comes from the SerpApi Playground and is generated int
 
 The form is derived from the original arguments on each request. It uses no `requestState` or process-local continuation storage, so a retry can run on another replica without a shared state-protection key. Authentication is applied on every HTTP request, and only answers for requested fields are used.
 
+## Response caching
+
+Clients on MCP protocol version `2026-07-28` may cache discovery, list, and resource-read responses. The server marks them `public` for one hour (`CACHE_TTL_SECONDS` in [`src/server.py`](src/server.py)), so a shared cache, such as an MCP gateway, may serve one copy to every account. Keep these responses the same for every API key: never return account details or remaining credits from a tool list, prompt list, or resource. [`tests/test_cache_hints.py`](tests/test_cache_hints.py) checks this and lists every resource and resource template; add a new one there only after you confirm its content is the same for every key.
+
+Tool calls are never cached, so every search reaches SerpApi. After a deploy or catalog refresh, clients may use the old tool list and engine schemas for up to an hour.
+
 ## Testing
 
 Run the default suite:
