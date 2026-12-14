@@ -25,6 +25,13 @@ from src.version import __version__
 
 COMPONENTS_DIR = Path(__file__).parent / "mcp_components"
 
+# MCP 2026-07-28 lets clients cache discovery, list, and resource-read results.
+# Ours are static and identical for every API key; they change only when a
+# deploy or catalog refresh ships a new container. "public" lets a shared cache
+# serve one copy to every account, so these responses must never depend on the
+# caller. Tool calls are not cacheable, so search results are always fetched.
+CACHE_TTL_SECONDS = 60 * 60
+
 
 @asynccontextmanager
 async def lifespan(server: FastMCP):
@@ -51,6 +58,8 @@ mcp = FastMCP(
     ),
     providers=[FileSystemProvider(COMPONENTS_DIR)],
     lifespan=lifespan,
+    cache_ttl=CACHE_TTL_SECONDS,
+    cache_scope="public",
 )
 mcp.completion(complete_engine_name)
 
