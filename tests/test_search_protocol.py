@@ -345,6 +345,7 @@ async def test_clients_without_guided_input_receive_actionable_errors(
         {"engine": "google_shopping", "shoprs": "filter"},
         {"engine": "google_shopping_light", "shoprs": "filter1||filter2"},
         {"engine": "google_trends", "cat": 47},
+        {"engine": "google_trends", "cat": 47, "data_type": "  "},
         {"engine": "google_trends", "cat": "319"},
         {"engine": "google_trends", "cat": 0, "data_type": "RELATED_QUERIES"},
         {"engine": "google_trends", "cat": "0", "data_type": "RELATED_TOPICS"},
@@ -397,6 +398,9 @@ async def test_complete_and_alternate_searches_do_not_prompt(upstream, params):
     "params,missing",
     [
         ({"engine": "google_trends", "cat": "0"}, "q"),
+        ({"engine": "google_trends", "cat": 0, "data_type": "  "}, "q"),
+        ({"engine": "google_trends", "cat": 47, "data_type": " TIMESERIES "}, "q"),
+        ({"engine": "google_trends", "cat": 47, "data_type": []}, "q"),
         ({"engine": "google_trends", "cat": True}, "q"),
         ({"engine": "google_trends", "cat": "047"}, "q"),
         ({"engine": "google_trends", "cat": 47, "data_type": "GEO_MAP_0"}, "q"),

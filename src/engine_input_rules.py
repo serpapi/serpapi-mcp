@@ -83,7 +83,10 @@ def _trends_category_search(params: Params) -> bool:
     data_type = params.get("data_type")
     if data_type in ("RELATED_QUERIES", "RELATED_TOPICS"):
         return True
-    return data_type in (None, "", "TIMESERIES") and category not in (0, "0")
+    default_mode = data_type is None or (
+        isinstance(data_type, str) and not data_type.strip()
+    )
+    return (default_mode or data_type == "TIMESERIES") and category not in (0, "0")
 
 
 def _related_image_search(params: Params) -> bool:
