@@ -18,10 +18,10 @@ from mcp.client.streamable_http import streamable_http_client
 from serpapi.models import SerpResults
 
 import src.mcp_components.tools as tools
-from src.server import CACHE_TTL_SECONDS, starlette_app
+from src.server import starlette_app
 
 MODERN = "2026-07-28"
-PUBLIC_HINT = {"ttlMs": CACHE_TTL_SECONDS * 1000, "cacheScope": "public"}
+PUBLIC_HINT = {"ttlMs": 3_600_000, "cacheScope": "public"}
 LIST_METHODS = [
     "server/discover",
     "tools/list",
