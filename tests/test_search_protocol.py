@@ -3,7 +3,7 @@
 import json
 from contextlib import AsyncExitStack
 
-import httpx
+import httpx2
 import asyncio
 import pytest
 from fastmcp import Client, FastMCP
@@ -780,8 +780,8 @@ async def test_search_continuation_runs_on_another_http_replica(
             await stack.enter_async_context(app.router.lifespan_context(app))
             clients.append(
                 await stack.enter_async_context(
-                    httpx.AsyncClient(
-                        transport=httpx.ASGITransport(app=app),
+                    httpx2.AsyncClient(
+                        transport=httpx2.ASGITransport(app=app),
                         base_url="http://test",
                         headers=headers,
                     )

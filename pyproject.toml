@@ -9,10 +9,10 @@ dependencies = [
     # fastmcp does not pin an upper bound, so pin it explicitly here.
     "prefab-ui>=0.21.1,<0.22",
     "python-dotenv>=1.0.0",
-    "httpx>=0.25.0",
+    "httpx2>=2.5.0",
     "uvicorn>=0.38.0",
-    # >=1.0.1 avoids CVE-2026-48710 (fastmcp 3.4.1 floors this transitively).
-    "starlette>=1.0.1",
+    # Starlette's TestClient supports httpx2 starting in 1.2.0.
+    "starlette>=1.2.0",
     "serpapi>=1.1.1",
     "beautifulsoup4>=4.12.0",
     "markdownify>=0.14.1",

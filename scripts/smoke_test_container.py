@@ -13,16 +13,16 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import httpx
+import httpx2
 from fastmcp import Client
 from src.engine_catalog import catalog_generated_at
 
 deadline = time.monotonic() + 60
 while True:
     try:
-        httpx.get("http://127.0.0.1:8000/healthcheck", timeout=1).raise_for_status()
+        httpx2.get("http://127.0.0.1:8000/healthcheck", timeout=1).raise_for_status()
         break
-    except httpx.HTTPError:
+    except httpx2.HTTPError:
         if time.monotonic() >= deadline:
             raise
         time.sleep(0.5)

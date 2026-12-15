@@ -108,8 +108,13 @@ async def test_stdio_entry_point_serves_tools_and_resources(tmp_path, protocol_c
         keep_alive=False,
     )
     async with Client(transport) as client:
-        tools = {tool.name for tool in await client.list_tools()}
-        engines = await client.read_resource("serpapi://engines")
+        listed = await client.list_tools_mcp()
+        engines = await client.read_resource_mcp("serpapi://engines")
 
+    tools = {tool.name for tool in listed.tools}
     assert {"search", "extract", "search_table", "search_dashboard"} <= tools
-    assert json.loads(engines[0].text)["count"] > 0
+    # Stdio hosts get the same public cache hint as HTTP clients.
+    expected_hint = (3_600_000, "public")
+    assert (listed.ttl_ms, listed.cache_scope) == expected_hint
+    assert (engines.ttl_ms, engines.cache_scope) == expected_hint
+    assert json.loads(engines.contents[0].text)["count"] > 0
