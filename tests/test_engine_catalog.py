@@ -88,13 +88,43 @@ def test_engine_resources_show_playground_defaults(tmp_path, monkeypatch):
     }
 
 
-def test_playground_defaults_do_not_change_what_search_asks_for(tmp_path, monkeypatch):
-    # As in the Playground: Google Maps' type is optional and defaults to "search".
+def test_engine_schemas_leave_out_the_playground_engine_default(tmp_path, monkeypatch):
+    # The Playground says engine defaults to google, but the MCP tools use google_light.
+    engine = {
+        "name": "Search engine",
+        "html": (
+            "Set parameter to <code>google</code> (default) "
+            "to use the Google API engine."
+        ),
+        "required": False,
+        "default": "google",
+    }
+    _publish(
+        tmp_path / "engines",
+        monkeypatch,
+        google={**PARAMETERS, "serpapi_parameters": {"parameters": {"engine": engine}}},
+    )
+    schema = json.loads(get_engine_schema("google").contents[0].content)
+    assert schema["common_params"]["engine"] == {
+        "required": False,
+        "description": "Set parameter to `google` to use the Google API engine.",
+        "group": "serpapi_parameters",
+    }
+
+
+# Google Maps' type is optional in the Playground; marking it required must not matter.
+@pytest.mark.parametrize(
+    "flags", [{}, {"required": True}], ids=["optional", "required"]
+)
+def test_playground_defaults_do_not_change_what_search_asks_for(
+    tmp_path, monkeypatch, flags
+):
     search_type = {
         "type": "select",
         "options": ["search", "place"],
         "default": "search",
         "html": "Search type.",
+        **flags,
     }
     _publish(
         tmp_path / "engines",
@@ -109,7 +139,7 @@ def test_playground_defaults_do_not_change_what_search_asks_for(tmp_path, monkey
             }
         },
     )
-    # The Google Maps rule asks for a blank type, despite the Playground default.
+    # The Google Maps rule asks for a blank type; no default cancels a rule.
     maps = {"engine": "google_maps", "type": ""}
     assert get_search_input_spec(maps).missing_fields(maps) == ["type"]
     # A Playground default still releases the Playground's own required flag.

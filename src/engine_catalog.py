@@ -101,6 +101,11 @@ def normalize_engine(engine: str, payload: dict[str, object]) -> dict[str, objec
                         "to get a structured JSON of the results, or `md` to get a markdown-formatted "
                         "version optimized for LLMs and AI agents."
                     )
+                if group_name == "serpapi_parameters" and param_name == "engine":
+                    # The MCP tools, not SerpApi, default engine to google_light.
+                    filtered.pop("default", None)
+                    if isinstance(description := filtered.get("description"), str):
+                        filtered["description"] = description.replace(" (default)", "")
                 if filtered:
                     filtered["group"] = group_name
                     if group_name == "serpapi_parameters":
