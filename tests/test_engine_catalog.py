@@ -8,6 +8,8 @@ from unittest.mock import patch
 import pytest
 
 from src import engine_catalog
+from src.engine_input_rules import get_search_input_spec
+from src.mcp_components.resources import get_engine_schema
 from tests.catalog_support import PARAMETERS, PROPS, snapshot
 
 
@@ -33,6 +35,85 @@ def test_generated_catalog_advertises_only_supported_output_formats(engine):
     assert output["options"] == ["json", "md"]
     assert "html" not in output["description"].lower()
     assert "optimized for LLMs and AI agents" in output["description"]
+
+
+def _publish(directory, monkeypatch, **payloads):
+    """Build schemas from Playground payloads and serve them from directory."""
+    directory.mkdir()
+    schemas = engine_catalog.build_schemas(
+        {"parameters": {**PROPS["parameters"], **payloads}}
+    )
+    for name, content in schemas.items():
+        (directory / name).write_bytes(content)
+    monkeypatch.setattr(engine_catalog, "ENGINES_DIR", directory)
+
+
+def test_engine_resources_show_playground_defaults(tmp_path, monkeypatch):
+    language = {
+        "name": "Language",
+        "type": "select",
+        "options": [["en", "English"], ["fr", "French"]],
+        "default": "en",
+        "html": "Language code.",
+    }
+    no_cache = {
+        "name": "Disable caching",
+        "type": "checkbox",
+        "non_default_value": "true",
+        "default": "false",
+        "html": "Fetch fresh results.",
+    }
+    _publish(
+        tmp_path / "engines",
+        monkeypatch,
+        fixture_engine={
+            **PARAMETERS,
+            "localization": {"parameters": {"hl": language}},
+            "serpapi_parameters": {"parameters": {"no_cache": no_cache}},
+        },
+    )
+    schema = json.loads(get_engine_schema("fixture_engine").contents[0].content)
+    assert schema["params"]["hl"] == {
+        "type": "select",
+        "options": ["en", "fr"],
+        "default": "en",
+        "description": "Language code.",
+        "group": "localization",
+    }
+    assert schema["common_params"]["no_cache"] == {
+        "type": "checkbox",
+        "default": "false",
+        "description": "Fetch fresh results.",
+        "group": "serpapi_parameters",
+    }
+
+
+def test_playground_defaults_do_not_change_what_search_asks_for(tmp_path, monkeypatch):
+    # As in the Playground: Google Maps' type is optional and defaults to "search".
+    search_type = {
+        "type": "select",
+        "options": ["search", "place"],
+        "default": "search",
+        "html": "Search type.",
+    }
+    _publish(
+        tmp_path / "engines",
+        monkeypatch,
+        google_maps={"search_type": {"parameters": {"type": search_type}}},
+        fixture_engine={
+            "search_query": {
+                "parameters": {
+                    "q": {"required": True, "html": "Query"},
+                    "num": {"required": True, "default": "10", "html": "Results"},
+                }
+            }
+        },
+    )
+    # The Google Maps rule asks for a blank type, despite the Playground default.
+    maps = {"engine": "google_maps", "type": ""}
+    assert get_search_input_spec(maps).missing_fields(maps) == ["type"]
+    # A Playground default still releases the Playground's own required flag.
+    assert list(get_search_input_spec({"engine": "fixture_engine"}).fields) == ["q"]
 
 
 def _start(engines, entered, release, fetched, publisher):

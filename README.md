@@ -128,7 +128,7 @@ No key is needed to connect, list tools or read resources. `search` and the App 
 ## Search tool
 
 The MCP server has one main search tool that supports all SerpApi engines and result types. You can find all available parameters on the [SerpApi API reference](https://serpapi.com/search-api).
-Engine parameter schemas are also exposed as MCP resources: `serpapi://engines` (index) and `serpapi://engines/<engine>`.
+Engine parameter schemas are also exposed as MCP resources: `serpapi://engines` (index) and `serpapi://engines/<engine>`. Each engine schema describes the engine's parameters, with their options and whether they are required. Where the SerpApi Playground lists a default, the schema gives it as `default`: the value SerpApi uses when you leave the parameter out.
 Clients that support [argument completion](https://gofastmcp.com/servers/completions) can request engine-name suggestions for `serpapi://engines/{engine_name}`. For example, the prefix `google_f` suggests matching engine identifiers. This completes the resource URI parameter, not arbitrary search queries.
 
 The parameters you can provide are specific for each API engine. Some sample parameters are provided below:

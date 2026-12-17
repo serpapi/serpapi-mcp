@@ -256,7 +256,12 @@ def get_search_input_spec(params: Params) -> SearchInputSpec | None:
     fields = {}
     for name in required:
         value = {**metadata.get(name, {}), **rules.fields.get(name, {})}
-        if name in CONTROL_FIELDS or name in rules.defaulted or "default" in value:
+        # A catalog default cancels only the catalog's own required flag, not a rule.
+        if (
+            name in CONTROL_FIELDS
+            or name in rules.defaulted
+            or (value.get("required") is True and "default" in value)
+        ):
             continue
         fields[name] = _form_field(name, value)
     return SearchInputSpec(engine, fields, rules)

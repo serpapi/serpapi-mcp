@@ -18,7 +18,8 @@ EXCLUDED_ENGINES = {
     "google_light_fast",
     "google_lens_image_sources",
 }
-PARAM_KEEP_KEYS = {"html", "type", "options", "required"}
+# "default" is the value SerpApi uses when a request omits the parameter.
+PARAM_KEEP_KEYS = {"html", "type", "options", "required", "default"}
 ENGINES_DIR = Path(__file__).resolve().parents[1] / "engines"
 CATALOG_MANIFEST = ".catalog"
 # The Playground exposes over 140 engines. Also protect clean builds with no baseline.
