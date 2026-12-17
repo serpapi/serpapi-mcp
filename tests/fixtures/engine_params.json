@@ -1,5 +1,16 @@
 {
+  "airbnb": {},
   "amazon": {},
+  "amazon_fresh": {
+    "delivery_zip": {
+      "required": true
+    }
+  },
+  "apple_maps": {
+    "query": {
+      "required": true
+    }
+  },
   "bing_maps": {
     "q": {
       "required": true
@@ -10,11 +21,26 @@
       "required": true
     }
   },
+  "costco": {},
   "ebay": {
     "_nkw": {
       "required": true
     }
   },
+  "ebay_product": {},
+  "eventbrite": {},
+  "expedia_flights": {
+    "departure_id": {
+      "required": true
+    },
+    "arrival_id": {
+      "required": true
+    },
+    "outbound_date": {
+      "required": true
+    }
+  },
+  "expedia_hotels": {},
   "extract": {
     "url": {
       "type": "string",
@@ -25,11 +51,23 @@
       "description": "Include Markdown in the response. Default: `true`."
     }
   },
+  "facebook_marketplace": {
+    "lat": {
+      "type": "number"
+    },
+    "lon": {
+      "type": "number"
+    }
+  },
+  "flipkart": {},
+  "glassdoor_jobs": {},
   "google": {
     "q": {
       "required": true
     }
   },
+  "google_about_this_result": {},
+  "google_ads_transparency_center": {},
   "google_flights": {},
   "google_hotels": {
     "q": {
@@ -68,7 +106,9 @@
     }
   },
   "google_maps_directions": {},
+  "google_maps_reviews": {},
   "google_news": {},
+  "google_patents": {},
   "google_play_product": {
     "product_id": {
       "required": true
@@ -78,6 +118,7 @@
       "required": true
     }
   },
+  "google_product": {},
   "google_scholar": {
     "q": {
       "required": true
@@ -119,6 +160,19 @@
       "required": true
     }
   },
+  "home_depot_product": {},
+  "linkedin_ad_library": {
+    "impressions_min": {
+      "type": "number"
+    },
+    "impressions_max": {
+      "type": "number"
+    }
+  },
+  "meta_ad_library": {},
+  "naver_ai_overview": {},
+  "naver_flights": {},
+  "vrbo": {},
   "walmart": {
     "query": {
       "required": true
@@ -139,9 +193,13 @@
       "required": true
     }
   },
+  "youtube_channel": {},
   "youtube_music": {
     "q": {
       "required": true
     }
-  }
+  },
+  "youtube_video": {},
+  "zillow": {},
+  "zillow_property": {}
 }

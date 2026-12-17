@@ -32,6 +32,8 @@ HOTEL_PARAMS = {
     "check_in_date": "2030-10-01",
     "check_out_date": "2030-10-08",
 }
+GOOGLE_MULTI_CITY = '[{"departure_id":"CDG","arrival_id":"NRT","date":"2030-10-01"},{"departure_id":"NRT","arrival_id":"LAX","date":"2030-10-05"}]'
+NAVER_MULTI_CITY = '[{"departure_id":"ICN","arrival_id":"NRT","date":"2030-10-01"},{"departure_id":"NRT","arrival_id":"HKG","date":"2030-10-05"}]'
 
 
 @pytest.fixture
@@ -191,8 +193,10 @@ async def test_validation_and_api_errors_set_the_tool_error_flag(
     assert failed.structured_content == {"result": "Error: Search failed"}
 
 
-@pytest.mark.parametrize("flight_type", [1, "2"])
+# A blank or null type means SerpApi's default, a round trip.
+@pytest.mark.parametrize("flight_type", [1, "2", "", None])
 async def test_guided_flights_only_collect_missing_fields(upstream, flight_type):
+    round_trip = flight_type in (1, "", None)
     seen = []
     original = {
         "engine": "google_flights",
@@ -220,7 +224,7 @@ async def test_guided_flights_only_collect_missing_fields(upstream, flight_type)
     async with Client(mcp, elicitation_handler=answer) as client:
         result = await client.call_tool_mcp("search", {"params": original})
     expected_fields = ["departure_id", "outbound_date"] + (
-        ["return_date"] if flight_type == 1 else []
+        ["return_date"] if round_trip else []
     )
     assert seen == [expected_fields]
     assert not result.is_error
@@ -233,7 +237,7 @@ async def test_guided_flights_only_collect_missing_fields(upstream, flight_type)
     assert upstream[0]["engine"] == "google_flights"
     assert upstream[0]["api_key"] == "TEST_KEY"
     assert upstream[0]["currency"] == "GBP"
-    assert ("return_date" in upstream[0]) == (flight_type == 1)
+    assert ("return_date" in upstream[0]) == round_trip
     assert "output" not in upstream[0]
     assert "departure_id" not in original
 
@@ -319,10 +323,98 @@ async def test_clients_without_guided_input_receive_actionable_errors(
             "departure_id": "LHR,LGW,/m/04jpl",
             "arrival_id": "/g/11b6bp8ckd",
         },
-        {"engine": "google_flights", "booking_token": "booking"},
-        {"engine": "google_flights", "departure_token": "departure"},
+        # Departure and booking tokens come with the search they came from.
+        {**FLIGHT_PARAMS, "booking_token": "booking"},
+        {
+            **FLIGHT_PARAMS,
+            "type": 1,
+            "return_date": "2030-10-08",
+            "departure_token": "departure",
+        },
         {"engine": "google_flights", "selected_flights_json": '{"outbound":[]}'},
-        {"engine": "google_flights", "type": 3, "multi_city_json": "[]"},
+        {"engine": "google_flights", "type": 3, "multi_city_json": GOOGLE_MULTI_CITY},
+        {
+            "engine": "google_flights",
+            "type": 3,
+            "multi_city_json": GOOGLE_MULTI_CITY,
+            "departure_token": "departure",
+        },
+        {
+            "engine": "google_flights",
+            "type": 3,
+            "multi_city_json": GOOGLE_MULTI_CITY,
+            "booking_token": "booking",
+        },
+        # A stray multi_city_json doesn't stop a search that has its route.
+        {**FLIGHT_PARAMS, "multi_city_json": GOOGLE_MULTI_CITY},
+        {
+            "engine": "expedia_flights",
+            "type": 2,
+            "departure_id": "JFK",
+            "arrival_id": "LAX",
+            "outbound_date": "2030-10-01",
+        },
+        {
+            "engine": "expedia_flights",
+            "departure_id": "JFK",
+            "arrival_id": "LAX",
+            "outbound_date": "2030-10-01",
+            "return_date": "2030-10-08",
+            "departure_token": "departure",
+        },
+        # Expedia has no multi-city type, so SerpApi reports type 3 itself.
+        {"engine": "expedia_flights", "type": 3},
+        {
+            "engine": "naver_flights",
+            "type": "2",
+            "departure_id": "ICN",
+            "arrival_id": "NRT",
+            "outbound_date": "2030-10-01",
+        },
+        {
+            "engine": "naver_flights",
+            "type": "2",
+            "departure_id": "ICN",
+            "arrival_id": "NRT",
+            "outbound_date": "2030-10-01",
+            "session_token": "session",
+            "page": 2,
+        },
+        {"engine": "naver_flights", "type": "3", "multi_city_json": NAVER_MULTI_CITY},
+        # A page token that comes with its search goes through.
+        {
+            "engine": "facebook_marketplace",
+            "q": "sofa",
+            "location": "Austin, Texas, United States",
+            "next_page_token": "token",
+        },
+        {"engine": "glassdoor_jobs", "q": "engineer", "next_page_token": "token"},
+        {
+            "engine": "google_ads_transparency_center",
+            "advertiser_id": "AR1782807465",
+            "next_page_token": "token",
+        },
+        {"engine": "google_maps_reviews", "place_id": "place", "next_page_token": "t"},
+        {"engine": "linkedin_ad_library", "payer": "Microsoft", "next_page_token": "t"},
+        {"engine": "meta_ad_library", "page_id": "15087023444", "next_page_token": "t"},
+        {
+            "engine": "google_play_product",
+            "product_id": "com.example.app",
+            "store": "apps",
+            "all_reviews": "true",
+            "next_page_token": "token",
+        },
+        # SerpApi rejects period with either date, and says so itself.
+        {
+            "engine": "linkedin_ad_library",
+            "period": "last_30_days",
+            "start_date": "2026-11-01",
+        },
+        {
+            "engine": "linkedin_ad_library",
+            "period": "last_30_days",
+            "end_date": "2026-12-01",
+        },
         {"engine": "google_light", "q": "coffee"},
         HOTEL_PARAMS,
         {**HOTEL_PARAMS, "property_token": "property"},
@@ -346,7 +438,11 @@ async def test_clients_without_guided_input_receive_actionable_errors(
         {"engine": "yandex_images", "url": "https://example.com/image.jpg"},
         {"engine": "google_lens", "url": "https://example.com/image.jpg"},
         {"engine": "google_lens", "image_id": "image"},
-        {"engine": "google_play_product", "product_id": "com.example.app"},
+        {
+            "engine": "google_play_product",
+            "product_id": "com.example.app",
+            "store": "apps",
+        },
         {"engine": "google_trends_trending_now"},
         {"engine": "google_maps", "q": "coffee"},
         {"engine": "google_maps", "place_id": "place"},
@@ -366,6 +462,95 @@ async def test_complete_and_alternate_searches_do_not_prompt(upstream, params):
         result = await client.call_tool_mcp("search", {"params": params})
     assert not result.is_error
     assert upstream == [{**params, "api_key": "TEST_KEY"}]
+
+
+# SerpApi rejects these searches without one field of a group the catalog
+# doesn't flag as required.
+@pytest.mark.parametrize(
+    "engine,missing,alternative",
+    [
+        ("airbnb", "q", {"map_bounds": "30.5,-97.5,30.1,-98.0"}),
+        (
+            "amazon_fresh",
+            "k, delivery_zip",
+            {"node": "16318981", "delivery_zip": "10001"},
+        ),
+        ("apple_maps", "query, location", {"query": "coffee", "center": "30.3,-97.7"}),
+        ("costco", "q", {"category": "coffee-espresso-makers"}),
+        ("ebay_product", "product_id", {"catalog_id": "4062765319"}),
+        ("eventbrite", "location", {"online": True}),
+        ("eventbrite", "location", {"online": "true"}),
+        ("eventbrite", "location", {"online": "yes"}),
+        ("eventbrite", "location", {"online": "1"}),
+        ("eventbrite", "location", {"online": "t"}),
+        ("eventbrite", "location", {"online": "y"}),
+        ("eventbrite", "location", {"online": "On"}),
+        ("expedia_hotels", "q", {"region_id": "2734"}),
+        (
+            "facebook_marketplace",
+            "q, location",
+            {"category": "electronics", "location": "Austin, Texas, United States"},
+        ),
+        (
+            "facebook_marketplace",
+            "q, location",
+            {"q": "sofa", "lat": 30.2672, "lon": -97.7431},
+        ),
+        ("flipkart", "q", {"category_id": "tyy,4io"}),
+        ("glassdoor_jobs", "q", {"location": "Texas"}),
+        ("glassdoor_jobs", "q", {"employer_id": "9079"}),
+        ("google_about_this_result", "q", {"req_token": "token"}),
+        ("google_ads_transparency_center", "text", {"advertiser_id": "AR1782807465"}),
+        ("google_maps_reviews", "data_id", {"place_id": "place"}),
+        ("google_patents", "q", {"before": "priority:20221231"}),
+        ("google_patents", "q", {"after": "priority:20200101"}),
+        ("google_patents", "q", {"inventor": "Doe"}),
+        ("google_patents", "q", {"assignee": "Google"}),
+        ("google_patents", "q", {"country": "US"}),
+        ("google_patents", "q", {"language": "ENGLISH"}),
+        ("google_patents", "q", {"status": "GRANT"}),
+        ("google_patents", "q", {"type": "PATENT"}),
+        ("google_patents", "q", {"litigation": "YES"}),
+        ("google_product", "product_id", {"page_token": "token"}),
+        ("home_depot_product", "product_id", {"store_sku": "1001"}),
+        ("linkedin_ad_library", "q", {"advertiser": "Microsoft"}),
+        ("linkedin_ad_library", "q", {"payer": "Microsoft"}),
+        ("linkedin_ad_library", "q", {"country": "US"}),
+        ("linkedin_ad_library", "q", {"period": "last_30_days"}),
+        ("linkedin_ad_library", "q", {"included_targeting": "job"}),
+        ("linkedin_ad_library", "q", {"excluded_targeting": "job"}),
+        (
+            "linkedin_ad_library",
+            "q",
+            {"start_date": "2026-11-01", "end_date": "2026-12-01"},
+        ),
+        (
+            "linkedin_ad_library",
+            "q",
+            {"impressions_min": 1000, "impressions_max": 10000},
+        ),
+        ("meta_ad_library", "q", {"page_id": "15087023444"}),
+        ("naver_ai_overview", "query", {"page_token": "token"}),
+        ("vrbo", "q", {"region_id": "6906"}),
+        ("youtube_channel", "channel_id", {"next_page_token": "token"}),
+        ("youtube_video", "v", {"next_page_token": "token"}),
+        ("zillow", "region_id", {"map_bounds": "30.5,-97.5,30.1,-98.0"}),
+        ("zillow_property", "address", {"zpid": "32035196"}),
+        ("zillow_property", "address", {"lot_id": "1001414417"}),
+    ],
+)
+async def test_any_field_of_a_required_group_completes_the_search(
+    upstream, engine, missing, alternative
+):
+    async with Client(mcp) as client:
+        empty = await client.call_tool_mcp("search", {"params": {"engine": engine}})
+        result = await client.call_tool_mcp(
+            "search", {"params": {"engine": engine, **alternative}}
+        )
+    assert empty.is_error
+    assert f"parameters: {missing}." in empty.content[0].text
+    assert not result.is_error
+    assert upstream == [{"engine": engine, **alternative, "api_key": "TEST_KEY"}]
 
 
 @pytest.mark.parametrize(
@@ -416,6 +601,24 @@ async def test_empty_music_tokens_still_require_q(upstream, empty_token):
     [
         ({**FLIGHT_PARAMS, "type": 1, "return_date": "2030-09-01"}, "on or after"),
         ({**FLIGHT_PARAMS, "departure_id": "London"}, "airport codes"),
+        # A token doesn't switch the checks off.
+        (
+            {
+                **FLIGHT_PARAMS,
+                "type": 1,
+                "return_date": "2030-09-01",
+                "departure_token": "token",
+            },
+            "on or after",
+        ),
+        (
+            {**FLIGHT_PARAMS, "departure_id": "London", "booking_token": "token"},
+            "airport codes",
+        ),
+        (
+            {**FLIGHT_PARAMS, "outbound_date": "2030-02-30", "booking_token": "token"},
+            "valid date",
+        ),
     ],
 )
 async def test_invalid_supplied_flight_fields_never_search(upstream, params, fragment):
@@ -423,6 +626,152 @@ async def test_invalid_supplied_flight_fields_never_search(upstream, params, fra
         result = await client.call_tool_mcp("search", {"params": params})
     assert result.is_error and fragment in result.content[0].text
     assert not upstream
+
+
+TOKEN_ERROR = (
+    "Error: {} continues an earlier search, so send it with all of that search's "
+    "parameters. Missing: {}."
+)
+MULTI_CITY_ERROR = (
+    "Error: type 3 (multi-city) needs multi_city_json: a JSON array of flights, each "
+    "with departure_id, arrival_id and date. See serpapi://engines/{}."
+)
+TYPE_3_ERROR = (
+    "Error: multi_city_json is only used with type 3 (multi-city). Send type 3, or "
+    "send {}."
+)
+ROUND_TRIP = "departure_id, arrival_id, outbound_date, return_date"
+ONE_WAY = "departure_id, arrival_id, outbound_date"
+
+
+# The model already has these values, or only it can write them, so it gets an
+# error to correct and no form asks a person.
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+@pytest.mark.parametrize(
+    "params,error",
+    [
+        (
+            {"engine": "google_flights", "departure_token": "token"},
+            TOKEN_ERROR.format("departure_token", ROUND_TRIP),
+        ),
+        (
+            {"engine": "google_flights", "type": 2, "booking_token": "token"},
+            TOKEN_ERROR.format("booking_token", ONE_WAY),
+        ),
+        (
+            {
+                "engine": "google_flights",
+                "type": 2,
+                "departure_id": "LHR",
+                "arrival_id": "NRT",
+                "booking_token": "token",
+            },
+            TOKEN_ERROR.format("booking_token", "outbound_date"),
+        ),
+        (
+            {"engine": "expedia_flights", "departure_token": "token"},
+            TOKEN_ERROR.format("departure_token", ROUND_TRIP),
+        ),
+        (
+            {"engine": "naver_flights", "session_token": "token", "page": 2},
+            TOKEN_ERROR.format("session_token", ROUND_TRIP),
+        ),
+        (
+            {"engine": "facebook_marketplace", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "q, location"),
+        ),
+        (
+            {
+                "engine": "facebook_marketplace",
+                "q": "sofa",
+                "lat": 30.27,
+                "next_page_token": "token",
+            },
+            TOKEN_ERROR.format("next_page_token", "lon"),
+        ),
+        (
+            {"engine": "glassdoor_jobs", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "q"),
+        ),
+        (
+            {"engine": "google_ads_transparency_center", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "text"),
+        ),
+        (
+            {"engine": "google_maps_reviews", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "data_id"),
+        ),
+        (
+            {"engine": "linkedin_ad_library", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "q"),
+        ),
+        (
+            {"engine": "meta_ad_library", "next_page_token": "token"},
+            TOKEN_ERROR.format("next_page_token", "q"),
+        ),
+        (
+            {
+                "engine": "google_play_product",
+                "product_id": "com.example.app",
+                "next_page_token": "token",
+            },
+            TOKEN_ERROR.format("next_page_token", "store"),
+        ),
+        # A multi-city search describes its flights in multi_city_json, even when
+        # it also has a token.
+        (
+            {"engine": "google_flights", "type": 3},
+            MULTI_CITY_ERROR.format("google_flights"),
+        ),
+        (
+            {"engine": "google_flights", "type": 3, "departure_token": "token"},
+            MULTI_CITY_ERROR.format("google_flights"),
+        ),
+        (
+            {"engine": "google_flights", "type": 3, "booking_token": "token"},
+            MULTI_CITY_ERROR.format("google_flights"),
+        ),
+        (
+            {"engine": "naver_flights", "type": "3"},
+            MULTI_CITY_ERROR.format("naver_flights"),
+        ),
+        # Without type 3, multi_city_json doesn't replace the route.
+        (
+            {"engine": "google_flights", "multi_city_json": GOOGLE_MULTI_CITY},
+            TYPE_3_ERROR.format(ROUND_TRIP),
+        ),
+        (
+            {
+                "engine": "google_flights",
+                "multi_city_json": GOOGLE_MULTI_CITY,
+                "departure_token": "token",
+            },
+            TYPE_3_ERROR.format(ROUND_TRIP),
+        ),
+        (
+            {
+                "engine": "naver_flights",
+                "type": 2,
+                "multi_city_json": NAVER_MULTI_CITY,
+            },
+            TYPE_3_ERROR.format(ONE_WAY),
+        ),
+    ],
+)
+async def test_searches_only_the_model_can_complete_never_show_a_form(
+    upstream, mode, params, error
+):
+    prompts = []
+
+    async def answer(message, response_type, params, context):
+        prompts.append(params.requested_schema)
+        return ElicitResult(action="cancel")
+
+    async with Client(mcp, mode=mode, elicitation_handler=answer) as client:
+        result = await client.call_tool_mcp("search", {"params": params})
+    assert result.is_error
+    assert result.content[0].text == error
+    assert not prompts and not upstream
 
 
 @pytest.mark.parametrize(
@@ -473,6 +822,151 @@ async def test_invalid_supplied_flight_fields_never_search(upstream, params, fra
         ({"engine": "youtube"}, {"search_query": "coffee"}),
         ({"engine": "youtube_music", "next_page_token": "  "}, {"q": "coffee"}),
         ({"engine": "amazon"}, {"k": "coffee"}),
+        ({"engine": "amazon_fresh", "node": "16318981"}, {"delivery_zip": "10001"}),
+        (
+            {"engine": "apple_maps", "query": "coffee"},
+            {"location": "Austin, Texas, United States"},
+        ),
+        (
+            {"engine": "google_play_product", "product_id": "com.example.app"},
+            {"store": "apps"},
+        ),
+        (
+            {"engine": "eventbrite", "q": "jazz", "online": False},
+            {"location": "Austin, Texas, United States"},
+        ),
+        # SerpApi doesn't read a padded value as true.
+        (
+            {"engine": "eventbrite", "online": " true "},
+            {"location": "Austin, Texas, United States"},
+        ),
+        (
+            {"engine": "facebook_marketplace"},
+            {"q": "sofa", "location": "Austin, Texas, United States"},
+        ),
+        (
+            {"engine": "facebook_marketplace", "category": "electronics", "lat": 30.27},
+            {"lon": -97.74},
+        ),
+        (
+            {
+                "engine": "facebook_marketplace",
+                "category": "electronics",
+                "lon": -97.74,
+            },
+            {"lat": 30.27},
+        ),
+        # Longitude 0 is a value, not a blank.
+        ({"engine": "facebook_marketplace", "q": "sofa", "lon": 0}, {"lat": 51.48}),
+        # Sorting doesn't stand in for q.
+        ({"engine": "google_patents", "sort": "new"}, {"q": "coffee"}),
+        # LinkedIn's filter pairs work only as a whole, so half a pair asks for
+        # the other half, even alongside q.
+        (
+            {"engine": "linkedin_ad_library", "end_date": "2026-12-01"},
+            {"start_date": "2026-11-01"},
+        ),
+        (
+            {"engine": "linkedin_ad_library", "start_date": "2026-11-01"},
+            {"end_date": "2026-12-01"},
+        ),
+        (
+            {
+                "engine": "linkedin_ad_library",
+                "q": "coffee",
+                "start_date": "2026-11-01",
+            },
+            {"end_date": "2026-12-01"},
+        ),
+        (
+            {"engine": "linkedin_ad_library", "impressions_min": 1000},
+            {"impressions_max": 10000},
+        ),
+        (
+            {"engine": "linkedin_ad_library", "impressions_max": 10000},
+            {"impressions_min": 1000},
+        ),
+        # A period replaces the date pair only, and a blank period replaces nothing.
+        (
+            {
+                "engine": "linkedin_ad_library",
+                "period": "last_30_days",
+                "impressions_min": 1000,
+            },
+            {"impressions_max": 10000},
+        ),
+        (
+            {"engine": "linkedin_ad_library", "period": "", "end_date": "2026-12-01"},
+            {"start_date": "2026-11-01"},
+        ),
+        # A blank zpid doesn't stand in for the address.
+        (
+            {"engine": "zillow_property", "zpid": ""},
+            {"address": "160-11 24th Ave, Flushing, NY 11357"},
+        ),
+        (
+            {
+                "engine": "expedia_flights",
+                "departure_id": "JFK",
+                "arrival_id": "LAX",
+                "outbound_date": "2030-10-01",
+            },
+            {"return_date": "2030-10-08"},
+        ),
+        # A blank or null type means SerpApi's default, a round trip.
+        (
+            {"engine": "expedia_flights", "type": ""},
+            {
+                "departure_id": "JFK",
+                "arrival_id": "LAX",
+                "outbound_date": "2030-10-01",
+                "return_date": "2030-10-08",
+            },
+        ),
+        (
+            {"engine": "expedia_flights", "type": None},
+            {
+                "departure_id": "JFK",
+                "arrival_id": "LAX",
+                "outbound_date": "2030-10-01",
+                "return_date": "2030-10-08",
+            },
+        ),
+        (
+            {"engine": "naver_flights"},
+            {
+                "departure_id": "ICN",
+                "arrival_id": "NRT",
+                "outbound_date": "2030-10-01",
+                "return_date": "2030-10-08",
+            },
+        ),
+        (
+            {"engine": "naver_flights", "type": ""},
+            {
+                "departure_id": "ICN",
+                "arrival_id": "NRT",
+                "outbound_date": "2030-10-01",
+                "return_date": "2030-10-08",
+            },
+        ),
+        (
+            {"engine": "naver_flights", "type": 2, "arrival_id": "NRT"},
+            {"departure_id": "ICN", "outbound_date": "2030-10-01"},
+        ),
+        # A blank token or flight list is not there, so the person is asked.
+        (
+            {
+                "engine": "google_flights",
+                "type": 2,
+                "departure_id": "LHR",
+                "arrival_id": "NRT",
+                "departure_token": " ",
+                "multi_city_json": "",
+            },
+            {"outbound_date": "2030-10-01"},
+        ),
+        ({"engine": "meta_ad_library", "next_page_token": ""}, {"q": "nike"}),
         ({"engine": "yelp", "find_desc": "coffee"}, {"find_loc": "Austin, TX"}),
         ({"engine": "google_sports", "kgmid": "/m/123"}, {"sp": "ft", "type": "team"}),
         ({"engine": "google_maps"}, {"q": "coffee"}),
