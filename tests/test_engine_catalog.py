@@ -88,7 +88,7 @@ def test_engine_resources_show_playground_defaults(tmp_path, monkeypatch):
     }
 
 
-def test_engine_schemas_leave_out_the_playground_engine_default(tmp_path, monkeypatch):
+def test_engine_schemas_require_engine_without_a_default(tmp_path, monkeypatch):
     # The Playground says engine defaults to google, but the MCP tools use google_light.
     engine = {
         "name": "Search engine",
@@ -106,7 +106,7 @@ def test_engine_schemas_leave_out_the_playground_engine_default(tmp_path, monkey
     )
     schema = json.loads(get_engine_schema("google").contents[0].content)
     assert schema["common_params"]["engine"] == {
-        "required": False,
+        "required": True,
         "description": "Set parameter to `google` to use the Google API engine.",
         "group": "serpapi_parameters",
     }

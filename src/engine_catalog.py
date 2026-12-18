@@ -102,7 +102,9 @@ def normalize_engine(engine: str, payload: dict[str, object]) -> dict[str, objec
                         "version optimized for LLMs and AI agents."
                     )
                 if group_name == "serpapi_parameters" and param_name == "engine":
-                    # The MCP tools, not SerpApi, default engine to google_light.
+                    # The MCP tools, not SerpApi, default engine to google_light, so
+                    # every engine, google included, needs it named.
+                    filtered["required"] = True
                     filtered.pop("default", None)
                     if isinstance(description := filtered.get("description"), str):
                         filtered["description"] = description.replace(" (default)", "")
