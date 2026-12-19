@@ -131,6 +131,7 @@ search_tool_description = """Universal search tool supporting all SerpApi engine
         Flights collect airports and dates, and directions collect missing endpoints.
         A flight departure_token or booking_token continues an earlier search: repeat that search's parameters with it.
         Hotels require stay dates and either a destination query or a property_token from an earlier result.
+        YouTube filters and queryless feeds can use sp alone. When paginating a text search, repeat the original search_query with sp.
         Other clients receive a missing-parameter error. Cancellation does not run a search.
 
     Examples:
@@ -153,7 +154,7 @@ search_tool_description = """Universal search tool supporting all SerpApi engine
         - bing
         - yahoo
         - duckduckgo
-        - youtube_search
+        - youtube
         - baidu
         - ebay
     """
