@@ -29,7 +29,7 @@ Startup warns on stderr when a complete catalog is more than 14 days old, includ
 
 ### Engine input rules
 
-Engine parameter metadata comes from the SerpApi Playground and is generated into `engines/<engine>.json`. Add an `EngineInputRules` entry in [`src/engine_input_rules.py`](src/engine_input_rules.py) when requirements depend on other parameters, defaults, or alternatives. The shared MCP handler in [`src/search_input.py`](src/search_input.py) needs no engine-specific branches.
+Engine parameter metadata comes from the SerpApi Playground and is generated into `engines/<engine>.json`. Each parameter keeps its Playground type, options, `required` flag, and `default`: the value SerpApi uses when a request leaves the parameter out. Descriptions are converted to Markdown. The `engine` parameter keeps no default and is always marked required, because the MCP tools, not SerpApi, use `google_light` when a call leaves `engine` out. Search does not ask for a parameter that the Playground marks required when the Playground also gives it a default. A default never cancels a requirement that an engine rule adds. Add an `EngineInputRules` entry in [`src/engine_input_rules.py`](src/engine_input_rules.py) when requirements depend on other parameters, defaults, or alternatives. The shared MCP handler in [`src/search_input.py`](src/search_input.py) needs no engine-specific branches.
 
 The form is derived from the original arguments on each request. It uses no `requestState` or process-local continuation storage, so a retry can run on another replica without a shared state-protection key. Authentication is applied on every HTTP request, and only answers for requested fields are used.
 

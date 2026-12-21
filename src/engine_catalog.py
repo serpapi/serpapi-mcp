@@ -18,7 +18,8 @@ EXCLUDED_ENGINES = {
     "google_light_fast",
     "google_lens_image_sources",
 }
-PARAM_KEEP_KEYS = {"html", "type", "options", "required"}
+# "default" is the value SerpApi uses when a request omits the parameter.
+PARAM_KEEP_KEYS = {"html", "type", "options", "required", "default"}
 ENGINES_DIR = Path(__file__).resolve().parents[1] / "engines"
 CATALOG_MANIFEST = ".catalog"
 # The Playground exposes over 140 engines. Also protect clean builds with no baseline.
@@ -100,6 +101,13 @@ def normalize_engine(engine: str, payload: dict[str, object]) -> dict[str, objec
                         "to get a structured JSON of the results, or `md` to get a markdown-formatted "
                         "version optimized for LLMs and AI agents."
                     )
+                if group_name == "serpapi_parameters" and param_name == "engine":
+                    # The MCP tools, not SerpApi, default engine to google_light, so
+                    # every engine, google included, needs it named.
+                    filtered["required"] = True
+                    filtered.pop("default", None)
+                    if isinstance(description := filtered.get("description"), str):
+                        filtered["description"] = description.replace(" (default)", "")
                 if filtered:
                     filtered["group"] = group_name
                     if group_name == "serpapi_parameters":
