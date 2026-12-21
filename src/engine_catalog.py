@@ -18,6 +18,10 @@ EXCLUDED_ENGINES = {
     "google_light_fast",
     "google_lens_image_sources",
 }
+# SerpApi discontinued the Daily and Realtime trends searches, but the Playground
+# still lists their parameters in this hidden group of google_trends_trending_now.
+# SerpApi rejects frequency with HTTP 400 and ignores date, cat and next_page_token.
+EXCLUDED_GROUPS = {"old_version_parameters"}
 # "default" is the value SerpApi uses when a request omits the parameter.
 PARAM_KEEP_KEYS = {"html", "type", "options", "required", "default"}
 ENGINES_DIR = Path(__file__).resolve().parents[1] / "engines"
@@ -81,7 +85,7 @@ def normalize_engine(engine: str, payload: dict[str, object]) -> dict[str, objec
     common_params: dict[str, dict[str, object]] = {}
     if isinstance(payload, dict):
         for group_name, group in payload.items():
-            if not isinstance(group, dict):
+            if not isinstance(group, dict) or group_name in EXCLUDED_GROUPS:
                 continue
             if not isinstance(params := group.get("parameters"), dict):
                 continue

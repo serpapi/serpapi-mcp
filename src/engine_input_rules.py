@@ -333,7 +333,7 @@ ENGINE_INPUT_RULES = {
         defaulted=("type",), alternatives={"url": ("image_id",)}
     ),
     "google_play_product": EngineInputRules(tokens=("next_page_token",)),
-    "google_trends_trending_now": EngineInputRules(defaulted=("geo", "frequency")),
+    "google_trends_trending_now": EngineInputRules(defaulted=("geo",)),
     "google_local_services": EngineInputRules(fields={"data_cid": {"type": "string"}}),
     # SerpApi needs one field of each group below, but the catalog flags none of
     # them. An explicit required list replaces the catalog's flags, so it also
