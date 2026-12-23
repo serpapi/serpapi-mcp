@@ -51,10 +51,27 @@ mcp = FastMCP(
         )
     ],
     instructions=(
-        "Use the search tool for live SerpApi results. Use the "
-        "`serpapi://engines` resource to discover valid SerpApi engine names, then read "
-        "the `serpapi://engines/{engine_name}` resource template with the desired engine "
-        "name to inspect its supported parameters."
+        # Codex shows a model only the first line of this, up to 250 characters.
+        "Use SerpApi when the answer needs current data: flights, hotels, rentals, "
+        "local places, reviews, store prices, jobs, homes, events, stocks, "
+        "search interest, papers, patents, video transcripts, app charts, ads, "
+        "or what Google shows for a query.\n\n"
+        "It has an engine for each of these: Amazon, Walmart, eBay, Target, Costco, "
+        "Best Buy, The Home Depot, Lowe's, Tesco, Trader Joe's, Flipkart, TikTok Shop, "
+        "Barnes & Noble, AutoZone, Advance Auto Parts, NAPA, O'Reilly Auto Parts, Zillow, "
+        "Realtor.com, Airbnb, Vrbo, Booking.com, Expedia, Skyscanner, Omio, Flightradar24, "
+        "LinkedIn, Indeed, Glassdoor, Upwork, Yelp, Tripadvisor, Trustpilot, BBB, "
+        "Reclame Aqui, Thumbtack, OpenTable, DoorDash, Uber Eats, Eventbrite, "
+        "Facebook pages and Marketplace, Instagram, TikTok, Pinterest, YouTube, "
+        "Apple Maps, the App Store, Google Play, the Chrome Web Store, Product Hunt, "
+        "Crunchbase, Yahoo Finance, Wikipedia, Bing, DuckDuckGo, Brave, Yahoo, "
+        "Baidu, Naver and Yandex.\n\n"
+        'One call to the search tool does it, as in {"params": {"engine": '
+        '"google_flights", "departure_id": "BOS", "arrival_id": "FCO", '
+        '"outbound_date": "2027-06-04", "return_date": "2027-06-15"}}. Its '
+        "description lists the engines for each need. The `serpapi://engines` "
+        "resource lists every engine, and `serpapi://engines/{engine_name}` "
+        "gives the parameters of one."
     ),
     providers=[FileSystemProvider(COMPONENTS_DIR)],
     lifespan=lifespan,
