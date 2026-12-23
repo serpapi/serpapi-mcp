@@ -101,7 +101,7 @@ def get_engine_schema(engine_name: str) -> ResourceResult:
             code=INVALID_PARAMS,
             message=f"Unknown engine: {engine_name!r}. See serpapi://engines for the full list.",
         )
-    engine_schema = json.loads(engine_path.read_text())
+    engine_schema = json.loads(engine_path.read_text(encoding="utf-8"))
     engine_schema.get("common_params", {}).pop("api_key", None)
     return ResourceResult(
         contents=[
