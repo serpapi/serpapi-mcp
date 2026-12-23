@@ -378,6 +378,8 @@ async def test_clients_without_guided_input_receive_actionable_errors(
         {"engine": "google_maps", "place_id": "place"},
         {"engine": "google_maps", "data_cid": "123"},
         {"engine": "bing_maps", "place_id": "place"},
+        {"engine": "bing_reverse_image", "image_url": "https://example.com/image.jpg"},
+        {"engine": "bing_reverse_image", "image_id": "image"},
         {"engine": "youtube_music", "next_page_token": "token"},
         {"engine": "youtube_music", "next_page_token": "a+b/==", "filter": "songs"},
         {"engine": "google_news"},
@@ -407,6 +409,7 @@ async def test_complete_and_alternate_searches_do_not_prompt(upstream, params):
         ({"engine": "google_trends", "data_type": "RELATED_QUERIES"}, "q"),
         ({"engine": "google_shopping_light", "shoprs": "  "}, "q"),
         ({"engine": "youtube", "sp": "  "}, "search_query"),
+        ({"engine": "bing_reverse_image", "image_id": "  "}, "image_url"),
         (
             {"engine": "google_scholar_author", "citation_id": "author:paper"},
             "author_id",

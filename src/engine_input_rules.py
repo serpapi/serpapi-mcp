@@ -229,6 +229,7 @@ ENGINE_INPUT_RULES = {
     "google_maps": EngineInputRules(required=_maps_fields),
     "google_images": EngineInputRules(alternatives={"q": _related_image_search}),
     "bing_maps": EngineInputRules(alternatives={"q": ("place_id",)}),
+    "bing_reverse_image": EngineInputRules(alternatives={"image_url": ("image_id",)}),
     "amazon": EngineInputRules(required=("k",), alternatives={"k": ("node",)}),
     "ebay": EngineInputRules(alternatives={"_nkw": ("category_id",)}),
     "walmart": EngineInputRules(alternatives={"query": ("cat_id",)}),

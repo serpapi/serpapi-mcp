@@ -5,6 +5,11 @@
       "required": true
     }
   },
+  "bing_reverse_image": {
+    "image_url": {
+      "required": true
+    }
+  },
   "booking": {
     "q": {
       "required": true
