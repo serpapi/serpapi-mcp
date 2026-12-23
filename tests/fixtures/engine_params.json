@@ -179,10 +179,6 @@
     "geo": {
       "type": "select",
       "required": true
-    },
-    "frequency": {
-      "type": "select",
-      "required": true
     }
   },
   "home_depot_product": {},

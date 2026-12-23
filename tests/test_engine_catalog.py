@@ -112,6 +112,55 @@ def test_engine_schemas_require_engine_without_a_default(tmp_path, monkeypatch):
     }
 
 
+def test_catalog_leaves_out_discontinued_trending_now_parameters(tmp_path, monkeypatch):
+    # The Playground still lists the Daily and Realtime trends parameters. SerpApi
+    # rejects frequency with HTTP 400 and ignores date, cat and next_page_token.
+    def old(**metadata):
+        return {"deprecated": True, "html": "Old version.", **metadata}
+
+    _publish(
+        tmp_path / "engines",
+        monkeypatch,
+        google_trends_trending_now={
+            "search_query": {
+                "parameters": {
+                    "geo": {"type": "select", "default": "US", "html": "Location."}
+                }
+            },
+            "advanced_parameters": {
+                "parameters": {"hours": {"default": "24", "html": "Past hours."}}
+            },
+            "old_version_parameters": {
+                "name": "Old version parameters",
+                "hidden": True,
+                "parameters": {
+                    "frequency": old(
+                        type="select",
+                        options=[["daily", "Daily"], ["realtime", "Realtime"]],
+                        required=True,
+                    ),
+                    "date": old(),
+                    "cat": old(type="select", options=[["all", "All categories"]]),
+                    "next_page_token": old(),
+                },
+            },
+        },
+        # The Playground also marks Google Maps' data deprecated, but the Maps
+        # input rule still reads it, so only the old-version group is dropped.
+        google_maps={
+            "advanced_google_maps_parameters": {
+                "parameters": {"data": {"deprecated": True, "html": "Data."}}
+            }
+        },
+    )
+    trends = get_engine_schema("google_trends_trending_now").contents[0].content
+    assert list(json.loads(trends)["params"]) == ["geo", "hours"]
+    maps = json.loads(get_engine_schema("google_maps").contents[0].content)
+    assert list(maps["params"]) == ["data"]
+    # With frequency gone from the catalog, search has nothing to ask for.
+    assert get_search_input_spec({"engine": "google_trends_trending_now"}).fields == {}
+
+
 # Google Maps' type is optional in the Playground; marking it required must not matter.
 @pytest.mark.parametrize(
     "flags", [{}, {"required": True}], ids=["optional", "required"]
