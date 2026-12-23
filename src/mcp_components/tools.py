@@ -219,19 +219,10 @@ async def search(
             return _text_result(prepared.content[0].text, is_error=prepared.is_error)
         params = prepared
         response = await asyncio.to_thread(fetch_search_response, params)
-        if isinstance(response, str):
-            if output == "md":
-                return _text_result(content=response)
-            return _text_result(
-                content="Error: SerpApi returned text when JSON output was requested.",
-                is_error=True,
-            )
+        if isinstance(response, str) and output == "md":
+            return _text_result(content=response)
 
-        data = response.as_dict()
-        # Successful searches with no results can also contain an error message.
-        status = data.get("search_metadata", {}).get("status")
-        if data.get("error") and status != "Success":
-            return _text_result(content=f"Error: {data['error']}", is_error=True)
+        data = _json_data(response)
 
         # Apply mode-specific filtering
         if mode == "compact":
@@ -365,7 +356,22 @@ def fetch_search_response(params: dict[str, Any] | None) -> SerpResults | str:
     return serpapi.search(search_params)
 
 
+def _json_data(response: SerpResults | str) -> dict[str, Any]:
+    """Return the data of a JSON response. Raises RuntimeError if the search failed."""
+    if isinstance(response, str):
+        raise RuntimeError(
+            "Error: SerpApi returned text when JSON output was requested."
+        )
+
+    data = response.as_dict()
+    # Successful searches with no results can also contain an error message.
+    status = data.get("search_metadata", {}).get("status")
+    if data.get("error") and status != "Success":
+        raise RuntimeError(f"Error: {data['error']}")
+    return data
+
+
 def fetch_search_data(params: dict[str, Any] | None) -> dict[str, Any]:
     """Return structured JSON data for MCP Apps, regardless of text output params."""
     json_params = {**(params or {}), "output": "json"}
-    return fetch_search_response(json_params).as_dict()
+    return _json_data(fetch_search_response(json_params))
