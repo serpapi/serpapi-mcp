@@ -33,6 +33,8 @@ Engine parameter metadata comes from the SerpApi Playground and is generated int
 
 The form is derived from the original arguments on each request. It uses no `requestState` or process-local continuation storage, so a retry can run on another replica without a shared state-protection key. Authentication is applied on every HTTP request, and only answers for requested fields are used.
 
+If a token only works with the search it came from, list it in the rule's `tokens`. A call that sends the token without that search's parameters then gets an error for the agent, not a form for the person. With `--live-catalog`, [`tests/test_engine_input_rules.py`](tests/test_engine_input_rules.py) checks that every field a rule names is a catalog parameter and that a rule's own `required` list keeps every field the catalog requires, so a release or a scheduled refresh fails when a rule and the catalog drift apart.
+
 ## Response caching
 
 Clients on MCP protocol version `2026-07-28` may cache discovery, list, and resource-read responses. The server marks them `public` for one hour (`CACHE_TTL_SECONDS` in [`src/server.py`](src/server.py)), so a shared cache, such as an MCP gateway, may serve one copy to every account. Keep these responses the same for every API key: never return account details or remaining credits from a tool list, prompt list, or resource. [`tests/test_cache_hints.py`](tests/test_cache_hints.py) checks this and lists every resource and resource template; add a new one there only after you confirm its content is the same for every key.
