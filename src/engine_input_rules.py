@@ -316,7 +316,7 @@ def get_search_input_spec(params: Params) -> SearchInputSpec | None:
     path = engine_catalog.ENGINES_DIR / f"{engine}.json"
     if not path.is_file():
         return None
-    metadata = json.loads(path.read_text())["params"]
+    metadata = json.loads(path.read_text(encoding="utf-8"))["params"]
     rules = ENGINE_INPUT_RULES.get(engine, EngineInputRules())
     required = rules.required
     if callable(required):
