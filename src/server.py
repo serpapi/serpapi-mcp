@@ -114,8 +114,10 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
         original_path = request.scope.get("path", "")
         path_parts = original_path.strip("/").split("/") if original_path else []
 
-        if not api_key and len(path_parts) >= 2 and path_parts[1] == "mcp":
-            api_key = path_parts[0]
+        # Rewrite the path form even when a header supplied the key; otherwise no
+        # route matches /{API_KEY}/mcp and the request ends in a 404.
+        if len(path_parts) >= 2 and path_parts[1] == "mcp":
+            api_key = api_key or path_parts[0]
 
             new_path = "/" + "/".join(path_parts[1:])
             request.scope["path"] = new_path

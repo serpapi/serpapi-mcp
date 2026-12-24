@@ -6,6 +6,7 @@ Request), so the suite pins the actual library contract without a network call
 or an API key.
 """
 
+import asyncio
 import html
 import json
 import os
@@ -2201,3 +2202,15 @@ async def test_search_dashboard_dispatches_to_shopping(monkeypatch):
     body = ui_json(app)
     assert "BarChart" in body
     assert "Best Buy" in body
+
+
+def test_path_key_url_still_routes_when_a_bearer_header_is_also_sent():
+    async def call_next(request):
+        return request
+
+    request = real_request("/path-key/mcp", {"Authorization": "Bearer header-key"})
+    seen = asyncio.run(server.ApiKeyMiddleware(app=None).dispatch(request, call_next))
+
+    assert seen.scope["path"] == "/mcp"
+    assert seen.scope["raw_path"] == b"/mcp"
+    assert seen.state.api_key == "header-key"
