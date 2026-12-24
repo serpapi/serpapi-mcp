@@ -4,6 +4,7 @@ from typing import Any
 import asyncio
 
 import serpapi
+from urllib3.exceptions import ReadTimeoutError
 from fastmcp import Context
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.tools import ToolResult, tool
@@ -73,7 +74,11 @@ def map_search_error(exception: Exception) -> str:
     Shared by the text `search` tool and the App tools so all entry points
     surface identical messages for the same upstream failure.
     """
-    if isinstance(exception, serpapi.exceptions.TimeoutError):
+    # A stall partway through the body reaches us as a connection error.
+    if isinstance(exception, serpapi.exceptions.TimeoutError) or (
+        isinstance(exception, serpapi.exceptions.HTTPConnectionError)
+        and isinstance(next(iter(exception.args), None), ReadTimeoutError)
+    ):
         return "Error: Could not reach SerpApi: the request timed out."
     if isinstance(exception, serpapi.exceptions.HTTPError):
         # str(exception) holds the request URL, query and API key included.
@@ -351,6 +356,24 @@ def resolve_api_key() -> str:
     return api_key
 
 
+# SerpApi stops a search after about 90 seconds; wait a little longer for its answer.
+# Without a limit a stalled connection holds a worker thread forever, and once
+# every thread in the to_thread pool is stuck, no search on this worker can run.
+DEFAULT_UPSTREAM_TIMEOUT_SECONDS = 100.0
+
+
+def upstream_timeout() -> float:
+    """Seconds to wait for SerpApi, from SERPAPI_TIMEOUT_SECONDS or the default."""
+    try:
+        value = float(
+            os.getenv("SERPAPI_TIMEOUT_SECONDS", DEFAULT_UPSTREAM_TIMEOUT_SECONDS)
+        )
+    except ValueError:
+        return DEFAULT_UPSTREAM_TIMEOUT_SECONDS
+    # The upper bound rejects inf and huge values, which the socket layer can't take.
+    return value if 0 < value <= 3600 else DEFAULT_UPSTREAM_TIMEOUT_SECONDS
+
+
 def fetch_search_response(params: dict[str, Any] | None) -> SerpResults | str:
     """Run a SerpApi search using the caller's API key. Raises on failure."""
     api_key = resolve_api_key()
@@ -362,7 +385,8 @@ def fetch_search_response(params: dict[str, Any] | None) -> SerpResults | str:
         "api_key": api_key,
     }
     # The SDK returns raw text for non-JSON responses, including Markdown.
-    return serpapi.search(search_params)
+    # Passed as a request option: a "timeout" in params is the Extract API's own setting.
+    return serpapi.search(search_params, timeout=upstream_timeout())
 
 
 def fetch_search_data(params: dict[str, Any] | None) -> dict[str, Any]:

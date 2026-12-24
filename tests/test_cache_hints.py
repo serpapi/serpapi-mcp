@@ -124,7 +124,7 @@ async def test_search_results_carry_no_cache_hint(monkeypatch):
     monkeypatch.setattr(
         tools.serpapi,
         "search",
-        lambda params: SerpResults({"organic_results": []}, client=None),
+        lambda params, **_: SerpResults({"organic_results": []}, client=None),
     )
     async with http_app() as client:
         result = await rpc(
