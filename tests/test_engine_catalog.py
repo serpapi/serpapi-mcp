@@ -2,6 +2,7 @@
 
 import json
 import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -144,6 +145,33 @@ def test_playground_defaults_do_not_change_what_search_asks_for(
     assert get_search_input_spec(maps).missing_fields(maps) == ["type"]
     # A Playground default still releases the Playground's own required flag.
     assert list(get_search_input_spec({"engine": "fixture_engine"}).fields) == ["q"]
+
+
+def _read_description(engines, reader):
+    engine_catalog.ENGINES_DIR = engines
+    if reader == "search":
+        spec = get_search_input_spec({"engine": "fixture_engine"})
+        return spec.fields["q"]["description"]
+    schema = json.loads(get_engine_schema("fixture_engine").contents[0].content)
+    return schema["params"]["q"]["description"]
+
+
+@pytest.mark.parametrize("reader", ["search", "resource"])
+def test_schemas_are_read_as_utf8_in_a_non_utf8_locale(tmp_path, monkeypatch, reader):
+    query = {"type": "string", "required": True, "html": "Query, e.g. 東京"}
+    engines = tmp_path / "engines"
+    _publish(
+        engines,
+        monkeypatch,
+        fixture_engine={"search_query": {"parameters": {"q": query}}},
+    )
+    # Windows decodes text with a legacy code page; the C locale stands in for it.
+    monkeypatch.setenv("LC_ALL", "C")
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(1, mp_context=context) as pool:
+        description = pool.submit(_read_description, engines, reader).result(60)
+    assert description == "Query, e.g. 東京"
 
 
 def _start(engines, entered, release, fetched, publisher):
