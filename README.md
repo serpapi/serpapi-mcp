@@ -221,6 +221,7 @@ Both accept the same `params` as `search`. Hosts that don't support MCP Apps sim
 - **HTTP 401**: Check that the supplied key matches the one on your [API key page](https://serpapi.com/manage-api-key).
 - **HTTP 403**: The account does not have permission to make this request. Check that the account is still active.
 - **HTTP 429**: If you hit the hourly throughput limit, slow down requests. If the account has run out of searches, check your remaining searches on the [dashboard](https://serpapi.com/dashboard).
+- **"Could not reach SerpApi: the request timed out"**: SerpApi didn't answer within 100 seconds. Retry the search, or set `SERPAPI_TIMEOUT_SECONDS` on a self-hosted server to change the limit.
 - **"No results"**: Try different query or engine
 
 ## Privacy policy

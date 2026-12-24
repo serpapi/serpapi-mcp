@@ -39,7 +39,7 @@ def upstream(monkeypatch):
     calls = []
     monkeypatch.setenv("SERPAPI_API_KEY", "TEST_KEY")
 
-    def search(params):
+    def search(params, **_):
         calls.append(dict(params))
         return SerpResults({"best_flights": [{"price": 400}]}, client=None)
 
@@ -59,7 +59,7 @@ async def test_json_results_preserve_the_string_wrapper_and_text(
     monkeypatch, upstream, mode, engine, payload
 ):
     monkeypatch.setattr(
-        tools.serpapi, "search", lambda params: SerpResults(payload, client=None)
+        tools.serpapi, "search", lambda params, **_: SerpResults(payload, client=None)
     )
     async with Client(mcp, mode=mode) as client:
         result = await client.call_tool_mcp(
@@ -84,7 +84,9 @@ async def test_search_matches_original_string_tool_contract(
     monkeypatch.setattr(
         tools.serpapi,
         "search",
-        lambda params: SerpResults(payload, client=None) if output == "json" else text,
+        lambda params, **_: (
+            SerpResults(payload, client=None) if output == "json" else text
+        ),
     )
     reference = FastMCP("Response compatibility")
 
@@ -116,7 +118,7 @@ async def test_markdown_and_compact_json_preserve_the_string_wrapper(
     markdown = "## Results\n\n- Coffee\n"
     payload = {"search_metadata": {"id": "1"}, "organic_results": [{"title": "Coffee"}]}
 
-    def search(params):
+    def search(params, **_):
         return (
             markdown
             if params.get("output") == "md"
@@ -152,7 +154,7 @@ async def test_successful_empty_search_is_a_normal_result(
         "error": message,
     }
     monkeypatch.setattr(
-        tools.serpapi, "search", lambda params: SerpResults(payload, client=None)
+        tools.serpapi, "search", lambda params, **_: SerpResults(payload, client=None)
     )
     async with Client(mcp, mode=mode) as client:
         result = await client.call_tool(
@@ -179,7 +181,7 @@ async def test_validation_and_api_errors_set_the_tool_error_flag(
         monkeypatch.setattr(
             tools.serpapi,
             "search",
-            lambda params: SerpResults(
+            lambda params, **_: SerpResults(
                 {**metadata, "error": "Search failed"}, client=None
             ),
         )
@@ -826,7 +828,7 @@ async def test_upstream_call_runs_off_the_event_loop(monkeypatch):
     monkeypatch.setenv("SERPAPI_API_KEY", "TEST_KEY")
     ran_on_loop = []
 
-    def search(params):
+    def search(params, **_):
         try:
             asyncio.get_running_loop()
             ran_on_loop.append(True)
@@ -840,3 +842,90 @@ async def test_upstream_call_runs_off_the_event_loop(monkeypatch):
         await client.call_tool("search", {"params": {"q": "coffee"}})
 
     assert ran_on_loop == [False]
+
+
+@pytest.mark.parametrize(
+    "partial_response",
+    [b"", b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n{"],
+    ids=["silent", "mid_body"],
+)
+async def test_stalled_serpapi_call_times_out(monkeypatch, partial_response):
+    """A SerpApi connection that never answers must end with a tool error, not hang."""
+    import socket
+    import threading
+
+    import serpapi
+
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+    accepted = []
+
+    def accept_and_stall():
+        conn, _ = server.accept()
+        accepted.append(conn)
+        if partial_response:
+            conn.recv(65536)
+            conn.sendall(partial_response)  # then go quiet
+
+    threading.Thread(target=accept_and_stall, daemon=True).start()
+    host, port = server.getsockname()
+    monkeypatch.setenv("SERPAPI_API_KEY", "TEST_KEY")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setattr(serpapi.core._client, "BASE_DOMAIN", f"http://{host}:{port}")
+    monkeypatch.setenv("SERPAPI_TIMEOUT_SECONDS", "0.5")
+
+    try:
+        async with Client(mcp) as client:
+            result = await asyncio.wait_for(
+                client.call_tool(
+                    "search", {"params": {"q": "coffee"}}, raise_on_error=False
+                ),
+                timeout=10,
+            )
+    finally:
+        for conn in accepted:
+            conn.close()
+        server.close()
+
+    assert result.is_error
+    assert (
+        result.content[0].text
+        == "Error: Could not reach SerpApi: the request timed out."
+    )
+
+
+@pytest.mark.parametrize(
+    "env_value,expected",
+    [
+        (None, 100.0),
+        ("30", 30.0),
+        ("0", 100.0),
+        ("soon", 100.0),
+        ("inf", 100.0),
+        ("1e20", 100.0),
+    ],
+)
+async def test_search_sets_a_request_timeout(monkeypatch, env_value, expected):
+    """The timeout goes to the HTTP request, not into the SerpApi parameters."""
+    monkeypatch.setenv("SERPAPI_API_KEY", "TEST_KEY")
+    if env_value is None:
+        monkeypatch.delenv("SERPAPI_TIMEOUT_SECONDS", raising=False)
+    else:
+        monkeypatch.setenv("SERPAPI_TIMEOUT_SECONDS", env_value)
+    calls = []
+
+    def search(params, **request_options):
+        calls.append((dict(params), request_options))
+        return SerpResults({"markdown": "# Page"}, client=None)
+
+    monkeypatch.setattr(tools.serpapi, "search", search)
+
+    async with Client(mcp) as client:
+        await client.call_tool(
+            "extract", {"params": {"url": "https://example.com", "timeout": 30000}}
+        )
+
+    [(params, request_options)] = calls
+    assert request_options == {"timeout": expected}
+    assert params["timeout"] == 30000

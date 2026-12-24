@@ -409,7 +409,7 @@ def test_anonymous_tools_call_returns_missing_key_error(http, monkeypatch):
 def test_tools_call_forwards_the_callers_key(http, monkeypatch, path, headers):
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results({"organic_results": []})
 
@@ -433,7 +433,7 @@ async def test_engines_index_resource_reads_engine_files():
 
 
 def raiser(exc):
-    def _search(params):
+    def _search(params, **_):
         raise exc
 
     return _search
@@ -524,7 +524,7 @@ async def test_search_rejects_invalid_mode():
 
 
 async def test_search_rejects_unsupported_output_before_search(monkeypatch):
-    def should_not_search(params):
+    def should_not_search(params, **_):
         raise AssertionError("SerpApi should not be called for invalid output")
 
     use_search(monkeypatch, should_not_search)
@@ -558,7 +558,7 @@ def no_http_request():
 async def test_search_falls_back_to_env_api_key_over_stdio(monkeypatch):
     captured = {}
 
-    def fake_search(params):
+    def fake_search(params, **_):
         captured.update(params)
         return serp_results({"organic_results": []})
 
@@ -595,7 +595,7 @@ async def test_search_over_stdio_without_env_key_returns_graceful_error(monkeypa
 async def test_search_complete_returns_full_payload(monkeypatch):
     payload = {"search_metadata": {"id": "1"}, "organic_results": [{"title": "hit"}]}
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(payload))
+    use_search(monkeypatch, lambda params, **_: serp_results(payload))
     result = await mcp_tools.search(params={"q": "x"})
     assert result.structured_content == {"result": result.content[0].text}
     assert json.loads(result.content[0].text) == payload
@@ -607,7 +607,7 @@ async def test_search_returns_markdown_response_unchanged(monkeypatch):
     )
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return markdown
 
@@ -624,7 +624,7 @@ async def test_search_explicit_json_output_returns_json(monkeypatch):
     payload = {"organic_results": [{"title": "hit"}]}
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results(payload)
 
@@ -639,7 +639,7 @@ async def test_search_explicit_json_output_returns_json(monkeypatch):
 
 async def test_search_json_request_rejects_unexpected_text_response(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: "<html>unexpected response</html>")
+    use_search(monkeypatch, lambda params, **_: "<html>unexpected response</html>")
 
     out = await mcp_tools.search(params={"q": "x", "output": "json"})
 
@@ -661,7 +661,7 @@ async def test_search_compact_strips_serpapi_metadata(monkeypatch):
         "organic_results": [{"title": "hit"}],
     }
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(payload))
+    use_search(monkeypatch, lambda params, **_: serp_results(payload))
     out = await mcp_tools.search(params={"q": "x"}, mode="compact")
     assert out.structured_content == {"result": out.content[0].text}
     assert json.loads(out.structured_content["result"]) == {
@@ -672,7 +672,7 @@ async def test_search_compact_strips_serpapi_metadata(monkeypatch):
 async def test_search_compact_returns_markdown_unchanged(monkeypatch):
     markdown = "## Organic Results\n\n- Hit\n"
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: markdown)
+    use_search(monkeypatch, lambda params, **_: markdown)
 
     result = await mcp_tools.search(params={"q": "x", "output": "md"}, mode="compact")
     assert result.content[0].text == markdown
@@ -683,7 +683,7 @@ async def test_search_compact_does_not_mutate_the_live_result(monkeypatch):
     payload = {"search_metadata": {"id": "1"}, "organic_results": [{"title": "hit"}]}
     results = serp_results(payload)
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: results)
+    use_search(monkeypatch, lambda params, **_: results)
     await mcp_tools.search(params={"q": "x"}, mode="compact")
     assert "search_metadata" in results.as_dict()
 
@@ -691,7 +691,7 @@ async def test_search_compact_does_not_mutate_the_live_result(monkeypatch):
 async def test_search_forwards_api_key_and_default_engine(monkeypatch):
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results({"ok": True})
 
@@ -707,7 +707,7 @@ async def test_search_forwards_api_key_and_default_engine(monkeypatch):
 async def test_search_caller_overrides_default_engine(monkeypatch):
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results({})
 
@@ -721,7 +721,7 @@ async def test_search_ignores_caller_supplied_api_key(monkeypatch):
     # Caller-supplied api_key must never override the authenticated key.
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results({})
 
@@ -736,7 +736,7 @@ async def test_search_apps_ignore_caller_supplied_api_key(monkeypatch):
     # App variants share fetch_search_data, so the same guard must hold.
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results(_SAMPLE_PAYLOAD)
 
@@ -749,7 +749,7 @@ async def test_search_apps_ignore_caller_supplied_api_key(monkeypatch):
 async def test_search_apps_force_json_output(monkeypatch):
     captured = {}
 
-    def capture(params):
+    def capture(params, **_):
         captured.update(params)
         return serp_results(_SAMPLE_PAYLOAD)
 
@@ -1009,7 +1009,7 @@ _SAMPLE_PAYLOAD = {
 
 async def test_search_table_returns_results_app(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_PAYLOAD))
     app = await mcp_apps.search_table(params={"q": "coffee"})
     assert app.title == "Search results"
     body = ui_json(app)
@@ -1019,7 +1019,7 @@ async def test_search_table_returns_results_app(monkeypatch):
 
 async def test_search_dashboard_returns_dashboard_app(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_PAYLOAD))
     app = await mcp_apps.search_dashboard(params={"q": "coffee"})
     assert app.title == "Search dashboard"
     # click-to-expand detail panel starts collapsed.
@@ -1032,7 +1032,7 @@ async def test_search_dashboard_returns_dashboard_app(monkeypatch):
 @pytest.mark.parametrize("name", ["search_table", "search_dashboard"])
 async def test_app_tools_accept_explicit_null_params(monkeypatch, name):
     monkeypatch.setenv("SERPAPI_API_KEY", "KEY")
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_PAYLOAD))
     async with Client(server.mcp) as client:
         tools = {tool.name: tool for tool in await client.list_tools()}
         schema = tools[name].input_schema["properties"]["params"]
@@ -1381,7 +1381,7 @@ def test_flights_currency_is_consistent_across_dashboard(currency, symbol):
 
 async def test_search_dashboard_dispatches_to_flights(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_FLIGHTS_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_FLIGHTS_PAYLOAD))
     app = await mcp_apps.search_dashboard(
         params={"engine": "google_flights", "departure_id": "SFO", "arrival_id": "JFK"}
     )
@@ -1392,7 +1392,7 @@ async def test_search_dashboard_dispatches_to_flights(monkeypatch):
 
 async def test_search_dashboard_falls_back_to_generic(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_PAYLOAD))
     app = await mcp_apps.search_dashboard(params={"q": "coffee"})
     assert app.title == "Search dashboard"
 
@@ -1680,7 +1680,7 @@ def test_build_jobs_app_description_truncated():
 
 async def test_search_dashboard_dispatches_to_jobs(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_JOBS_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_JOBS_PAYLOAD))
     app = await mcp_apps.search_dashboard(
         params={"engine": "google_jobs", "q": "software engineer"}
     )
@@ -2193,7 +2193,7 @@ def test_shopping_dashboard_does_not_assume_dollars(label):
 
 async def test_search_dashboard_dispatches_to_shopping(monkeypatch):
     use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
-    use_search(monkeypatch, lambda params: serp_results(_SAMPLE_SHOPPING_PAYLOAD))
+    use_search(monkeypatch, lambda params, **_: serp_results(_SAMPLE_SHOPPING_PAYLOAD))
     app = await mcp_apps.search_dashboard(
         params={"engine": "google_shopping", "q": "Sony WH-1000XM5"}
     )
