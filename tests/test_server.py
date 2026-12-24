@@ -1058,6 +1058,51 @@ async def test_search_dashboard_maps_http_error_to_error_app(monkeypatch):
     assert f"Error: SerpApi HTTP 429: {message}" in ui_json(app)
 
 
+@pytest.mark.parametrize("name", ["search_table", "search_dashboard"])
+@pytest.mark.parametrize(
+    "response, message",
+    [
+        (
+            serp_results(
+                {"search_metadata": {"status": "Error"}, "error": "Search failed"}
+            ),
+            "Error: Search failed",
+        ),
+        (serp_results({"error": "Search failed"}), "Error: Search failed"),
+        (
+            "<html></html>",
+            "Error: SerpApi returned text when JSON output was requested.",
+        ),
+    ],
+    ids=["error status", "no metadata", "text"],
+)
+async def test_app_tools_render_failed_searches_as_errors(
+    monkeypatch, name, response, message
+):
+    use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
+    use_search(monkeypatch, lambda params: response)
+    app = await getattr(mcp_apps, name)(params={"q": "x"})
+    assert app.title == "Search error"
+    assert message in ui_json(app)
+
+
+@pytest.mark.parametrize(
+    "name, title",
+    [("search_table", "Search results"), ("search_dashboard", "Search dashboard")],
+)
+async def test_app_tools_keep_successful_searches_without_results(
+    monkeypatch, name, title
+):
+    payload = {
+        "search_metadata": {"status": "Success"},
+        "error": "Google hasn't returned any results for this query.",
+    }
+    use_request(monkeypatch, real_request(state={"api_key": "KEY"}))
+    use_search(monkeypatch, lambda params: serp_results(payload))
+    app = await getattr(mcp_apps, name)(params={"q": "x"})
+    assert app.title == title
+
+
 # --- MCP Apps: Flights-specific helpers and builder -------------------------
 
 _SAMPLE_FLIGHTS_PAYLOAD = {
