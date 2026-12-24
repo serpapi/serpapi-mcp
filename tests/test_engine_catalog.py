@@ -1,5 +1,6 @@
 """Regressions for catalog repair and overlapping writers, using real processes."""
 
+import io
 import json
 import multiprocessing
 from pathlib import Path
@@ -144,6 +145,26 @@ def test_playground_defaults_do_not_change_what_search_asks_for(
     assert get_search_input_spec(maps).missing_fields(maps) == ["type"]
     # A Playground default still releases the Playground's own required flag.
     assert list(get_search_input_spec({"engine": "fixture_engine"}).fields) == ["q"]
+
+
+def test_schemas_are_read_as_utf8_on_windows(tmp_path, monkeypatch):
+    # Windows opens text files as cp1252 unless told otherwise. It has no 0x9D, the
+    # last byte of a closing quote, and would turn the other accents into mojibake.
+    description = "Côte d’Ivoire, São Tomé, “quoted”"
+    query = {"type": "string", "required": True, "html": description}
+    _publish(
+        tmp_path / "engines",
+        monkeypatch,
+        fixture_engine={"search_query": {"parameters": {"q": query}}},
+    )
+    monkeypatch.setattr(
+        io, "text_encoding", lambda encoding, stacklevel=2: encoding or "cp1252"
+    )
+
+    schema = json.loads(get_engine_schema("fixture_engine").contents[0].content)
+    assert schema["params"]["q"]["description"] == description
+    spec = get_search_input_spec({"engine": "fixture_engine"})
+    assert spec.fields["q"]["description"] == description
 
 
 def _start(engines, entered, release, fetched, publisher):
