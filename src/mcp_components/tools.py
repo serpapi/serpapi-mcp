@@ -97,39 +97,42 @@ def _text_result(content: str, *, is_error: bool = False) -> ToolResult:
 
 
 # Claude Code shows a model only the first 4,096 characters of a description.
-search_tool_description = """SerpApi is a universal search tool: Google, Google Light and 230 more engines. Use it when the answer needs current data: a web page, news, a price, a list, a rating, a ranking, a number. Pick the engine for the need. "output": "md" gives Markdown, about half the size of JSON or less.
+search_tool_description = """SerpApi is a universal search tool: live results from Google and 240+ engines. Call it when something has to be looked up, when the message is only a name, and for anything on a named site. Not for what never changes (meanings, history, calendar), writing, code or math.
 
-Examples:
-- {"params": {"engine": "google", "q": "weather", "location": "Austin, Texas, United States"}}
-- {"params": {"engine": "google_light", "q": "coffee", "output": "md"}}
-- {"params": {"engine": "google_hotels", "q": "Rome", "check_in_date": "2027-06-04", "check_out_date": "2027-06-07"}}
+FORM OF EVERY CALL
+{"params":{"engine":"google_light","q":"minimum wage Ireland 2027","output":"md"}}
+The search text goes in q, unless the list shows other parameters in brackets. Copy them exactly: a wrong one is silently ignored. Keep "output":"md"; JSON can be huge.
 
-Engines by need, with their parameters:
-- web search: google (q, location, gl, hl: the whole page, weather and scores too), google_light (q: web results only, fast, the default), google_news (q), google_ai_mode (q), google_autocomplete (q)
-- flights: google_flights (departure_id, arrival_id, outbound_date, return_date; one way: type 2); cheap trips: google_travel_explore, google_flights_deals (departure_id); flight status: flightradar24 (flight_number)
-- hotels: google_hotels (q, check_in_date, check_out_date), booking (same); rentals: airbnb (same), vrbo
-- places: google_maps (q with the place), google_local (q, location), yelp (find_desc, find_loc), tripadvisor (q); directions: google_maps_directions (start_addr, end_addr)
-- reviews: google_maps_reviews (data_id, from google_maps), trustpilot_reviews (company_id, from trustpilot q), glassdoor_reviews (employer_id, from glassdoor_companies q)
-- products: google_shopping (q), amazon (k), walmart (query), ebay (_nkw), facebook_marketplace (q, location)
-- jobs: google_jobs (q, location), linkedin_jobs (q, location), indeed_jobs (q)
-- homes: zillow (map_bounds "north,east,south,west", status_type sale or rent, beds, price "min,max"), realtor (q)
-- events: google_events (q with the city)
-- money: google_finance (q like "AAPL:NASDAQ", window)
-- search interest: google_trends (q, geo, date like "today 12-m")
-- research: google_scholar (q, as_ylo), google_patents (q, assignee)
-- video: youtube (search_query), youtube_video_transcript (v, the id in the address)
-- pictures: google_lens (url: what it shows, who uses it), google_images (q)
-- apps: apple_app_store (term), google_play (q), apple_top_charts (country)
-- ads: google_ads_transparency_center (text), meta_ad_library (q)
-- profiles, by profile_id: instagram_profile, facebook_profile, linkedin_profile
-- other search engines: bing, duckduckgo, yahoo (p), baidu, naver (query), yandex (text)
-- other sites, query in q: advance_auto_parts, autozone, napa, oreilly_auto_parts, best_buy, costco, home_depot, target, tesco, trader_joes, flipkart, tiktok_shop, barnes_and_noble, uber_eats, bing_maps, bbb, reclameaqui, expedia_hotels, upwork_jobs, glassdoor_jobs, product_hunt, chrome_web_store, google_forums, google_books, google_short_videos, youtube_music, tiktok_discover, pinterest, linkedin_ad_library, yahoo_finance, bing_copilot, brave_ai_mode, duck_ai, wikipedia
-- other sites, other names: lowes (search_term), apple_maps (query, location), eventbrite (q, location), thumbtack (q, zip_code), doordash (q, address), google_local_services (q, data_cid), amazon_autocomplete (k), amazon_pharmacy (k), amazon_fresh (k, delivery_zip), expedia_flights (as google_flights), instagram_popular (keyword), youtube_charts (chart), google_trends_trending_now (geo)
-- by id, from a search or the page's address: yelp_reviews and tripadvisor_reviews (place_id), open_table_reviews (rid), crunchbase_profile (profile_id), youtube_channel (channel_id), google_sports (kgmid, sp, type, tab), omio (departure_id, arrival_id, outbound_date); skyscanner_flights, skyscanner_hotels and skyscanner_car_rental take ids from skyscanner_autocomplete (q)
-- all engines: serpapi://engines lists them, serpapi://engines/<engine> gives the parameters of one
+WHICH ENGINE: go to the line of the need. Take its first engine or, if a site or app is named, that site's own, not google_light with site:
+- fact, name, sports, TV, game, weather, holiday hours, cost of a service, keyword ranking: google_light, bing, duckduckgo, brave, yahoo (p), yandex (text), baidu, naver (query)
+- news: google_news_light, bing_news
+- product, price: google_shopping_light, amazon (k), walmart (query), ebay (_nkw), lowes (search_term), target, best_buy, home_depot, costco, etsy, tesco, trader_joes, barnes_and_noble, flipkart, mercado_libre, tiktok_shop, autozone, napa, oreilly_auto_parts, advance_auto_parts, facebook_marketplace (q, location)
+- restaurant, store, doctor, sight, phone, hours: google_maps (town in q), yelp (find_desc, find_loc), tripadvisor, doordash (q, address), uber_eats (q, location), thumbtack (q, zip_code), apple_maps (query, location), baidu_maps, naver_maps (query)
+- hotel, vacation rental: google_hotels, booking, airbnb, vrbo, expedia_hotels, all with q, check_in_date, check_out_date
+- flight: google_flights, "departure_id":"CDG","arrival_id":"JFK","outbound_date":"2027-09-10","return_date":"2027-09-17"; one way: "type":2, no return_date; nonstop: "stops":1. Cheapest day: google_flights_calendar. Where to go: google_travel_explore. Live position, aircraft: flightradar24 (flight_number)
+- route: google_maps_directions (start_addr, end_addr; train or bus: "travel_mode":3). Traffic, closed roads: google_maps_traffic (bbox = north,west,south,east)
+- company, can I trust it: trustpilot, bbb, reclameaqui, glassdoor_companies, product_hunt
+- job: google_jobs, indeed_jobs (q, l), linkedin_jobs (q, location), glassdoor_jobs (q, location), upwork_jobs
+- US home: realtor (q = town, budget: "price":",400000"), zillow_property (address)
+- event: google_events, eventbrite (q, location)
+- stock, currency, crypto: google_finance, q "NVDA:NASDAQ", "EUR-USD", "BTC-USD"
+- paper: google_scholar. Patent: google_patents. Book: google_books
+- video: youtube (search_query), tiktok_profile_videos (username). What a video says: youtube_video_transcript (v = ID in its link)
+- social media: instagram_profile, facebook_profile, linkedin_profile (all: profile_id = name in the link), pinterest
+- opinions, Reddit: google_forums
+- app: apple_app_store (term), apple_top_charts (country), google_play
+- image: google_images_light. What a picture shows: google_lens (url)
+- popularity: google_trends, q "padel,pickleball". Trending now: google_trends_trending_now (geo)
+- AI answers: google_ai_mode, google_gemini, bing_copilot
+- company ads: google_ads_transparency_center (text), meta_ad_library
+- AI Overview, showtimes: google (only these; it can return 70,000 characters)
 
-- To continue a search, repeat it with the token from the answer: departure_token or booking_token (flights), property_token (hotels), sp (next YouTube page; also works alone, for filters and feeds).
-- mode "compact" leaves the metadata out of JSON.
+RULES
+- Filter, do not page through long lists: max_price for shopping, flights, hotels and many shops, delivery_zip for amazon, target, best_buy, costco, home_depot, zip_code for lowes. All parameters: serpapi://engines/<engine>
+- Reviews, menu or details of one entry: a second call with its ID (in the entry or link): google_maps_reviews, yelp_reviews (place_id), trustpilot_reviews (company_id = web address), doordash_store (store_id), amazon_product (asin). No ID shown? Repeat the first call without output.
+- Not found? Open the best link with `extract`, try other words or another engine: serpapi://engines lists all 245.
+- For France add "gl":"fr","hl":"fr", for travel "currency":"EUR"; likewise for other countries. Search in the local language.
+- No place or date given? Do not ask, take likely ones and say so.
 """
 
 

@@ -39,6 +39,39 @@ async def lifespan(server: FastMCP):
     yield
 
 
+# Codex shows a model only the first line of this, up to 250 characters, and Claude Code the first 4,096.
+server_instructions = """Web search with live Google results and 240+ engines. Call it when something has to be looked up: just a name, news, sports, TV, games, places, weather (even with no town), store hours, prices, flights, hotels, reviews, jobs, videos, any named site.
+
+THE RULE
+SerpApi is a universal search tool. Call it when the answer is recent, or could be different next month, in another town or shop: it returns what Google, or the site itself, shows now. Plain web questions count too: who won, is it open, what happened, when is it out, how much is it. If you see `search` only by its name, load it.
+
+CALL IT, AND DO NOT ASK BACK OR ANSWER FROM MEMORY, WHEN
+- the message is only a name: a person, company, team, product, game, show. Search the name, then tell who or what it is and what is new.
+- the place or the date is missing. Take the town you know, or else a large city where the person's language is spoken, and likely dates. Say what you took, so that the person can correct it.
+- it asks what something usually costs or pays: a service, a fee, rent, a wage. The numbers you remember are old.
+- it is about something to buy, book, visit or watch, about a job, or about how good a product, place or company is.
+- it may have changed since your training: news and the reasons behind it, scores, schedules, who is best this season, who holds an office, a new version or season, promo and game codes, rules, holiday hours.
+- you would have to guess a detail: a part number, an address, a specification, who wrote something.
+
+DO NOT CALL IT
+when the answer is the same every year and you know it: what a word means, how something works, history, famous places, food facts, the date of a holiday. Also not for small talk, writing, code, math, translation, a text the person gave you or their own data.
+
+EXAMPLES
+Call: "serena williams", "will it rain this weekend", "average rent in denver", "is ikea open on easter monday", "best striker right now", "stardew valley update", "bridgerton season 5", "why is gas so high", "dyson airwrap reviews", "flights to lisbon in may"
+No call: "what does ubiquitous mean", "how do vaccines work", "how tall is mount everest", "who built the pyramids", "how many feet in a mile"
+
+SITES WITH THEIR OWN ENGINE
+Amazon, Walmart, eBay, Target, Etsy and over 15 other shops; Google Flights and Hotels, Booking.com, Airbnb, Expedia; Google Maps, Yelp, Tripadvisor, DoorDash, Thumbtack; Trustpilot, Glassdoor, Indeed, LinkedIn; Realtor.com, Zillow; YouTube, TikTok, Instagram, Facebook; App Store, Google Play; Google Scholar, Patents, Finance, Trends; Bing, Yahoo, Baidu, Naver. When one is named or clearly meant, call its engine: you get its entries with price, rating, address, hours, date and link.
+
+HOW
+- Every call has this form: {"params":{"engine":"google_light","q":"...","output":"md"}}. The description of `search` names the engine for each need and site, `serpapi://engines` lists all of them.
+- A trip or a comparison needs one call per part: the flight, the hotel, each store.
+- `extract` reads one web page: {"params":{"url":"https://...","output":"md"}}. Use it when the answer is on the page of a result but not in its snippet. Some pages cannot be opened; then take another result.
+- `search_table` and `search_dashboard` show the same search as a table or a dashboard, in apps that can draw it. Use them when the person wants to look through the results.
+
+MORE ENGINES (the description has no room for them)
+yahoo_finance, wikipedia, researchgate_publications, google_autocomplete, brave_news, baidu_news, linkedin_ad_library, youtube_music, chrome_web_store, myntra, upwork_talent, crunchbase_profile (profile_id), tiktok_video (url), youtube_charts (chart), amazon_fresh (k, delivery_zip), amazon_pharmacy (k), skyscanner_autocomplete for the place IDs that skyscanner_flights and skyscanner_hotels need. One entry, by its ID: walmart_product, home_depot_product, apple_reviews, product_hunt_reviews (product_id), target_product (tcin), tripadvisor_reviews, yelp_place (place_id), glassdoor_reviews (employer_id), reclameaqui_company (shortname)."""
+
 mcp = FastMCP(
     "SerpApi MCP Server",
     version=__version__,
@@ -50,31 +83,7 @@ mcp = FastMCP(
             sizes=["512x512"],
         )
     ],
-    instructions=(
-        # Codex shows a model only the first line of this, up to 250 characters.
-        "Use SerpApi when the answer needs current data: flights, hotels, rentals, "
-        "local places, reviews, store prices, jobs, homes, events, stocks, "
-        "search interest, papers, patents, video transcripts, app charts, ads, "
-        "or what Google shows for a query.\n\n"
-        "SerpApi is a universal search tool, with an engine for each of these: Google, "
-        "Bing, DuckDuckGo, Brave, Yahoo, "
-        "Baidu, Naver, Yandex, Amazon, Walmart, eBay, Target, Costco, "
-        "Best Buy, The Home Depot, Lowe's, Tesco, Trader Joe's, Flipkart, TikTok Shop, "
-        "Barnes & Noble, AutoZone, Advance Auto Parts, NAPA, O'Reilly Auto Parts, Zillow, "
-        "Realtor.com, Airbnb, Vrbo, Booking.com, Expedia, Skyscanner, Omio, Flightradar24, "
-        "LinkedIn, Indeed, Glassdoor, Upwork, Yelp, Tripadvisor, Trustpilot, BBB, "
-        "Reclame Aqui, Thumbtack, OpenTable, DoorDash, Uber Eats, Eventbrite, "
-        "Facebook pages and Marketplace, Instagram, TikTok, Pinterest, YouTube, "
-        "Apple Maps, the App Store, Google Play, the Chrome Web Store, Product Hunt, "
-        "Crunchbase, Yahoo Finance and Wikipedia.\n\n"
-        'One call to the search tool does it, as in {"params": {"engine": "google", '
-        '"q": "weather in Austin"}} or {"params": {"engine": '
-        '"google_flights", "departure_id": "BOS", "arrival_id": "FCO", '
-        '"outbound_date": "2027-06-04", "return_date": "2027-06-15"}}. Its '
-        "description lists the engines for each need. The `serpapi://engines` "
-        "resource lists every engine, and `serpapi://engines/{engine_name}` "
-        "gives the parameters of one."
-    ),
+    instructions=server_instructions,
     providers=[FileSystemProvider(COMPONENTS_DIR)],
     lifespan=lifespan,
     cache_ttl=CACHE_TTL_SECONDS,
