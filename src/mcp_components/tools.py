@@ -104,19 +104,19 @@ FORM OF EVERY CALL
 The search text goes in q, unless the list shows other parameters in brackets. Copy them exactly: a wrong one is silently ignored. Keep "output":"md"; JSON can be huge.
 
 WHICH ENGINE: go to the line of the need. Take its first engine or, if a site or app is named, that site's own, not google_light with site:
-- fact, name, sports, TV, game, weather, holiday hours, cost of a service, keyword ranking: google_light, bing, duckduckgo, brave, yahoo (p), yandex (text), baidu, naver (query)
+- fact, name, sports, TV, game, weather, holiday hours, cost of a service, keyword ranking: google_light, bing, duckduckgo, yahoo (p), yandex (text), baidu, naver (query)
 - news: google_news_light, bing_news
 - product, price: google_shopping_light, amazon (k), walmart (query), ebay (_nkw), lowes (search_term), target, best_buy, home_depot, costco, etsy, tesco, trader_joes, barnes_and_noble, flipkart, mercado_libre, tiktok_shop, autozone, napa, oreilly_auto_parts, advance_auto_parts, facebook_marketplace (q, location)
 - restaurant, store, doctor, sight, phone, hours: google_maps (town in q), yelp (find_desc, find_loc), tripadvisor, doordash (q, address), uber_eats (q, location), thumbtack (q, zip_code), apple_maps (query, location), baidu_maps, naver_maps (query)
 - hotel, vacation rental: google_hotels, booking, airbnb, vrbo, expedia_hotels, all with q, check_in_date, check_out_date
-- flight: google_flights, "departure_id":"CDG","arrival_id":"JFK","outbound_date":"2027-09-10","return_date":"2027-09-17"; one way: "type":2, no return_date; nonstop: "stops":1. Cheapest day: google_flights_calendar. Where to go: google_travel_explore. Live position, aircraft: flightradar24 (flight_number)
-- route: google_maps_directions (start_addr, end_addr; train or bus: "travel_mode":3). Traffic, closed roads: google_maps_traffic (bbox = north,west,south,east)
+- flight: google_flights, "departure_id":"CDG","arrival_id":"JFK","outbound_date":"2027-09-10","return_date":"2027-09-17"; one way: "type":2, no return_date; nonstop: "stops":1. Flights back: add departure_token. Cheapest day: google_flights_calendar. Where to go: google_travel_explore. Live position: flightradar24 (flight_number)
+- route: google_maps_directions (start_addr, end_addr; train or bus: "travel_mode":3).
 - company, can I trust it: trustpilot, bbb, reclameaqui, glassdoor_companies, product_hunt
 - job: google_jobs, indeed_jobs (q, l), linkedin_jobs (q, location), glassdoor_jobs (q, location), upwork_jobs
 - US home: realtor (q = town, budget: "price":",400000"), zillow_property (address)
 - event: google_events, eventbrite (q, location)
 - stock, currency, crypto: google_finance, q "NVDA:NASDAQ", "EUR-USD", "BTC-USD"
-- paper: google_scholar. Patent: google_patents. Book: google_books
+- paper: google_scholar; researcher: google_scholar_author (author_id from it). Patent: google_patents. Book: google_books
 - video: youtube (search_query), tiktok_profile_videos (username). What a video says: youtube_video_transcript (v = ID in its link)
 - social media: instagram_profile, facebook_profile, linkedin_profile (all: profile_id = name in the link), pinterest
 - opinions, Reddit: google_forums
@@ -130,7 +130,7 @@ WHICH ENGINE: go to the line of the need. Take its first engine or, if a site or
 RULES
 - Filter, do not page through long lists: max_price for shopping, flights, hotels and many shops, delivery_zip for amazon, target, best_buy, costco, home_depot, zip_code for lowes. All parameters: serpapi://engines/<engine>
 - Reviews, menu or details of one entry: a second call with its ID (in the entry or link): google_maps_reviews, yelp_reviews (place_id), trustpilot_reviews (company_id = web address), doordash_store (store_id), amazon_product (asin). No ID shown? Repeat the first call without output.
-- Not found? Open the best link with `extract`, try other words or another engine: serpapi://engines lists all 245.
+- Not found? Open the best link with `extract`, try other words or another engine: serpapi://engines lists all.
 - For France add "gl":"fr","hl":"fr", for travel "currency":"EUR"; likewise for other countries. Search in the local language.
 - No place or date given? Do not ask, take likely ones and say so.
 """
@@ -164,11 +164,12 @@ async def search(
             - q: Search query (required for most engines)
             - engine: Search engine to use (default: "google_light")
             - location: Geographic location filter
-            - output: Response format; omit for JSON or set to "md" for Markdown
+            - output: "md" for Markdown, about half the size of JSON (default: JSON)
+            - next_page_token, start, page or sp: The next page; copy it from the "Next page" link at the end of the answer (JSON: serpapi_pagination)
 
         mode: Response mode (default: "complete")
             - "complete": Returns the full response
-            - "compact": Removes metadata fields from JSON responses; Markdown is unchanged
+            - "compact": Removes metadata and next-page tokens from JSON responses; Markdown is unchanged
 
     Returns:
         A wrapped response string, a wrapped tool error, or a search input request.
