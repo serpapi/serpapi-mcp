@@ -99,67 +99,44 @@ def _text_result(content: str, *, is_error: bool = False) -> ToolResult:
     )
 
 
-search_tool_description = """Universal search tool supporting all SerpApi engines and result types.
+# Claude Code shows a model only the first 4,096 characters of a description.
+search_tool_description = """SerpApi is a universal search tool: live results from Google and 240+ engines. Call it when something has to be looked up, when the message is only a name, and for anything on a named site. Not for what never changes (meanings, history, calendar), writing, code or math.
 
-    When to use:
-        - Any query needing live, structured SERP data: web results, news, product listings, job postings, local businesses, flight/hotel prices, video results, images, stock/weather cards, knowledge graph entities.
-    
-    Engine discovery via MCP resources:
-        - serpapi://engines lists all engines supported by this tool.
-        - serpapi://engines/<engine> provides engine-specific parameters and supported options.
-        - Example: serpapi://engines/google_news
+FORM OF EVERY CALL
+{"params":{"engine":"google_light","q":"minimum wage Ireland 2027","output":"md"}}
+The search text goes in q, unless the list shows other parameters in brackets. Copy them exactly: a wrong one is silently ignored. Keep "output":"md"; JSON can be huge.
 
-    Input schema:
-        params: JSON object containing SerpApi engine parameters.
-            Common parameters:
-                - q: Search query. Required for most engines.
-                - engine: SerpApi engine name. Defaults to "google_light".
-                - location: Optional geographic location for localized results.
-                - output: Optional response format. Omit for JSON (default), or set to "md" for Markdown.
-    
-            Engine-specific parameters are available via MCP resources:
-                - serpapi://engines lists all supported engines.
-                - serpapi://engines/<engine> provides parameters and options for one engine.
-    
-        mode: Response mode. Defaults to "complete".
-            - "complete": Return the full SerpApi response.
-            - "compact": Remove metadata fields from JSON responses. Markdown is returned unchanged.
-    
-    Output schema:
-        structuredContent.result contains the response string: serialized JSON or unchanged Markdown.
-        The same string is included in text content. Tool failures preserve this wrapper and set isError to true.
+WHICH ENGINE: go to the line of the need. Take its first engine or, if a site or app is named, that site's own, not google_light with site:
+- fact, name, sports, TV, game, weather, holiday hours, cost of a service, keyword ranking: google_light, bing, duckduckgo, yahoo (p), yandex (text), baidu, naver (query)
+- news: google_news_light, bing_news
+- product, price: google_shopping_light, amazon (k), walmart (query), ebay (_nkw), lowes (search_term), target, best_buy, home_depot, costco, etsy, tesco, trader_joes, barnes_and_noble, flipkart, mercado_libre, tiktok_shop, autozone, napa, oreilly_auto_parts, advance_auto_parts, facebook_marketplace (q, location)
+- restaurant, store, doctor, sight, phone, hours: google_maps (town in q), yelp (find_desc, find_loc), tripadvisor, doordash (q, address), uber_eats (q, location), thumbtack (q, zip_code), apple_maps (query, location), baidu_maps, naver_maps (query)
+- hotel, vacation rental: google_hotels, booking, airbnb, vrbo, expedia_hotels, all with q, check_in_date, check_out_date
+- flight: google_flights, "departure_id":"CDG","arrival_id":"JFK","outbound_date":"2027-09-10","return_date":"2027-09-17"; one way: "type":2, no return_date; nonstop: "stops":1. Flights back: add departure_token. Cheapest day: google_flights_calendar. Where to go: google_travel_explore. Live position: flightradar24 (flight_number)
+- route: google_maps_directions (start_addr, end_addr; train or bus: "travel_mode":3).
+- company, can I trust it: trustpilot, bbb, reclameaqui, glassdoor_companies, product_hunt
+- job: google_jobs, indeed_jobs (q, l), linkedin_jobs (q, location), glassdoor_jobs (q, location), upwork_jobs
+- US home: realtor (q = town, budget: "price":",400000"), zillow_property (address)
+- event: google_events, eventbrite (q, location)
+- stock, currency, crypto: google_finance, q "NVDA:NASDAQ", "EUR-USD", "BTC-USD"
+- paper: google_scholar; researcher: google_scholar_author (author_id from it). Patent: google_patents. Book: google_books
+- video: youtube (search_query), tiktok_profile_videos (username). What a video says: youtube_video_transcript (v = ID in its link)
+- social media: instagram_profile, facebook_profile, linkedin_profile (all: profile_id = name in the link), pinterest
+- opinions, Reddit: google_forums
+- app: apple_app_store (term), apple_top_charts (country), google_play
+- image: google_images_light. What a picture shows: google_lens (url)
+- popularity: google_trends, q "padel,pickleball". Trending now: google_trends_trending_now (geo)
+- AI answers: google_ai_mode, google_gemini, bing_copilot
+- company ads: google_ads_transparency_center (text), meta_ad_library
+- AI Overview, showtimes: google (only these; it can return 70,000 characters)
 
-    Guided search:
-        Searches can request missing engine parameters from supporting clients using the engine catalog and engine-specific rules.
-        Flights collect airports and dates, and directions collect missing endpoints.
-        Hotels require stay dates and either a destination query or a property_token from an earlier result.
-        YouTube filters and queryless feeds can use sp alone. When paginating a text search, repeat the original search_query with sp.
-        Other clients receive a missing-parameter error. Cancellation does not run a search.
-
-    Examples:
-        Weather: {"params": {"q": "weather in London", "engine": "google"}, "mode": "complete"}
-        Stock: {"params": {"q": "AAPL stock", "engine": "google"}, "mode": "complete"}
-        General: {"params": {"q": "coffee shops", "engine": "google_light", "location": "Austin, TX"}, "mode": "complete"}
-        Compact: {"params": {"q": "news"}, "mode": "compact"}
-        Markdown: {"params": {"q": "news", "output": "md"}}
-
-    Supported engines include (not limited to):
-        - google
-        - google_light
-        - google_flights
-        - google_hotels
-        - google_images
-        - google_news
-        - google_local
-        - google_shopping
-        - google_jobs
-        - bing
-        - yahoo
-        - duckduckgo
-        - youtube
-        - baidu
-        - ebay
-    """
+RULES
+- Filter, do not page through long lists: max_price for shopping, flights, hotels and many shops, delivery_zip for amazon, target, best_buy, costco, home_depot, zip_code for lowes. All parameters: serpapi://engines/<engine>
+- Reviews, menu or details of one entry: a second call with its ID (in the entry or link): google_maps_reviews, yelp_reviews (place_id), trustpilot_reviews (company_id = web address), doordash_store (store_id), amazon_product (asin). No ID shown? Repeat the first call without output.
+- Not found? Open the best link with `extract`, try other words or another engine: serpapi://engines lists all.
+- For France add "gl":"fr","hl":"fr", for travel "currency":"EUR"; likewise for other countries. Search in the local language.
+- No place or date given? Do not ask, take likely ones and say so.
+"""
 
 
 @tool(
@@ -190,11 +167,12 @@ async def search(
             - q: Search query (required for most engines)
             - engine: Search engine to use (default: "google_light")
             - location: Geographic location filter
-            - output: Response format; omit for JSON or set to "md" for Markdown
+            - output: "md" for Markdown, about half the size of JSON (default: JSON)
+            - next_page_token, start, page or sp: The next page; copy it from the "Next page" link at the end of the answer (JSON: serpapi_pagination)
 
         mode: Response mode (default: "complete")
             - "complete": Returns the full response
-            - "compact": Removes metadata fields from JSON responses; Markdown is unchanged
+            - "compact": Removes metadata and next-page tokens from JSON responses; Markdown is unchanged
 
     Returns:
         A wrapped response string, a wrapped tool error, or a search input request.

@@ -10,6 +10,7 @@ import asyncio
 import html
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -347,6 +348,28 @@ async def test_protocol_server_identity_uses_application_metadata(mode):
     assert str(info.website_url) == "https://serpapi.com/integrations/mcp"
     assert info.icons[0].mime_type == "image/png"
     assert "serpapi://engines" in instructions
+
+
+async def test_clients_show_the_whole_texts():
+    """Claude Code cuts the instructions and each description after 4,096 characters."""
+    async with Client(server.mcp) as client:
+        texts = {tool.name: tool.description for tool in await client.list_tools()}
+        texts["instructions"] = client.instructions
+
+    assert {name: len(text) for name, text in texts.items() if len(text) > 4096} == {}
+
+
+def test_texts_name_only_engines_and_parameters_that_exist(pytestconfig):
+    """Words without an underscore are not checked: they can be plain English."""
+    if not pytestconfig.getoption("--live-catalog"):
+        pytest.skip("Needs the engine catalog of SerpApi")
+    known = {"search_table", "search_dashboard"}
+    for path in engine_catalog.ENGINES_DIR.glob("*.json"):
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        known |= {path.stem, *schema["params"], *schema["common_params"]}
+
+    text = server.server_instructions + mcp_tools.search_tool_description
+    assert set(re.findall(r"\b_?[a-z]+(?:_[a-z0-9]+)+\b", text)) - known == set()
 
 
 # --- ApiKeyMiddleware, through the real Starlette app ---------------------
